@@ -15,3 +15,9 @@ linter:
     - unawaited_futures
     - prefer_final_locals
     - avoid_print
+    - always_put_control_body_on_new_line
+    - curly_braces_in_flow_control_structures
+    - prefer_const_constructors
+    - prefer_const_declarations
+    - directives_ordering
+    - sort_child_properties_last

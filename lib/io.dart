@@ -55,7 +55,9 @@ class LocalTreeSource extends FileTreeSource {
       throw FileSystemException('Not found', id);
     }
     final entry = await _entry(id, null);
-    if (entry == null) throw FileSystemException('Not found', id);
+    if (entry == null) {
+      throw FileSystemException('Not found', id);
+    }
     return entry;
   }
 
@@ -67,7 +69,9 @@ class LocalTreeSource extends FileTreeSource {
 
   @override
   Stream<FileTreeChange>? watch(String folderId) {
-    if (!FileSystemEntity.isWatchSupported) return null;
+    if (!FileSystemEntity.isWatchSupported) {
+      return null;
+    }
     final folder = Directory(folderId);
     return folder
         .watch()
@@ -151,9 +155,13 @@ final _getFileAttributes = Platform.isWindows
 
 bool _hiddenOnWindows(String path) {
   final get = _getFileAttributes;
-  if (get == null) return false;
+  if (get == null) {
+    return false;
+  }
   // A drive's root reports Hidden and System but is never hidden.
-  if (p.rootPrefix(path) == path) return false;
+  if (p.rootPrefix(path) == path) {
+    return false;
+  }
   final native = path.toNativeUtf16();
   try {
     final attributes = get(native);

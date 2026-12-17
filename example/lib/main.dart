@@ -1,4 +1,5 @@
 import 'package:fluffy_file_tree/fluffy_file_tree.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'source.dart';
@@ -63,6 +64,70 @@ class _ExampleAppState extends State<ExampleApp> {
 
   void _say(String message) => setState(() => status = message);
 
+  /// The folder new entries go in: the focused folder, or the focused
+  /// file's folder, or the root.
+  String get _targetFolder => switch (tree.focusedNode) {
+    final node? when node.isFolder => node.id,
+    final node? => node.parent?.id ?? widget.rootId,
+    null => widget.rootId,
+  };
+
+  /// Refuses a name another entry in [folder] already has.
+  FileTreeNameCheck _freeIn(FileTreeNode? folder, {String? current}) => (name) {
+    final taken = (folder?.children ?? const <FileTreeNode>[]).any(
+      (child) => child.name == name && child.name != current,
+    );
+    return taken ? 'Already in this folder' : null;
+  };
+
+  Future<void> _create({required bool isFolder}) async {
+    final folderId = _targetFolder;
+    final name = await tree.startCreate(
+      folderId,
+      isFolder: isFolder,
+      check: _freeIn(tree.nodeOf(folderId)),
+    );
+    if (name != null) {
+      _say(
+        'New ${isFolder ? 'folder' : 'file'} "$name" (the example changes nothing)',
+      );
+    }
+  }
+
+  Future<void> _rename() async {
+    final node = tree.focusedNode;
+    if (node == null) {
+      return;
+    }
+    final name = await tree.startRename(
+      node.id,
+      check: _freeIn(node.parent, current: node.name),
+    );
+    if (name != null) {
+      _say('Rename ${node.name} to "$name" (the example changes nothing)');
+    }
+  }
+
+  /// The default row, with each file's size at its end.
+  Widget _row(BuildContext context, FileTreeRowDetails details) {
+    final size = details.node.entry.size;
+    return FileTreeRowContent(
+      details,
+      trailing: size == null || details.node.isFolder
+          ? null
+          : Text(
+              _formatSize(size),
+              style: TextStyle(fontSize: 11, color: details.theme.muted),
+            ),
+    );
+  }
+
+  static String _formatSize(int bytes) => switch (bytes) {
+    < 1024 => '$bytes B',
+    < 1024 * 1024 => '${(bytes / 1024).toStringAsFixed(1)} KB',
+    _ => '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB',
+  };
+
   @override
   Widget build(BuildContext context) {
     const text = TextStyle(fontSize: 13, color: ink, fontFamily: 'Segoe UI');
@@ -86,19 +151,25 @@ class _ExampleAppState extends State<ExampleApp> {
               Expanded(
                 child: FileTreeTheme(
                   data: const FileTreeThemeData(background: paper),
-                  child: FileTreeView(
-                    controller: tree,
-                    autofocus: true,
-                    onOpen: (entry) => _say('Open ${entry.name}'),
-                    onContextMenu: (entries, _) => _say(
-                      'Menu for ${entries.map((e) => e.name).join(', ')}',
+                  child: CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.f2): _rename,
+                    },
+                    child: FileTreeView(
+                      controller: tree,
+                      autofocus: true,
+                      rowBuilder: _row,
+                      onOpen: (entry) => _say('Open ${entry.name}'),
+                      onContextMenu: (entries, _) => _say(
+                        'Menu for ${entries.map((e) => e.name).join(', ')}',
+                      ),
+                      onDrop: (entries, folder, {required copy}) => _say(
+                        '${copy ? 'Copy' : 'Move'} ${entries.length} '
+                        'into ${folder.name}',
+                      ),
+                      emptyBuilder: (_) =>
+                          const Center(child: Text('This folder is empty')),
                     ),
-                    onDrop: (entries, folder, {required copy}) => _say(
-                      '${copy ? 'Copy' : 'Move'} ${entries.length} '
-                      'into ${folder.name}',
-                    ),
-                    emptyBuilder: (_) =>
-                        const Center(child: Text('This folder is empty')),
                   ),
                 ),
               ),
@@ -121,6 +192,15 @@ class _ExampleAppState extends State<ExampleApp> {
       ),
     );
   }
+
+  Widget _link(String label, VoidCallback onTap, TextStyle text) =>
+      GestureDetector(
+        onTap: onTap,
+        child: Text(
+          label,
+          style: text.copyWith(color: const Color(0xff0969da)),
+        ),
+      );
 
   Widget _toolbar(TextStyle text) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
@@ -161,6 +241,10 @@ class _ExampleAppState extends State<ExampleApp> {
           ),
         ),
         const SizedBox(width: 10),
+        _link('New file', () => _create(isFolder: false), text),
+        const SizedBox(width: 12),
+        _link('New folder', () => _create(isFolder: true), text),
+        const SizedBox(width: 12),
         GestureDetector(
           onTap: () => setState(() => tree.showHidden = !tree.showHidden),
           child: Text(

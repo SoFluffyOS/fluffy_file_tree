@@ -17,7 +17,9 @@ int compareNaturalLower(String lowerA, String lowerB, String a, String b) {
     final cx = x.codeUnitAt(i);
     final cy = y.codeUnitAt(j);
     if (!_isDigit(cx) || !_isDigit(cy)) {
-      if (cx != cy) return cx - cy;
+      if (cx != cy) {
+        return cx - cy;
+      }
       i++;
       j++;
       continue;
@@ -44,10 +46,14 @@ int compareNaturalLower(String lowerA, String lowerB, String a, String b) {
       endJ++;
     }
     final byLength = (endI - i) - (endJ - j);
-    if (byLength != 0) return byLength;
+    if (byLength != 0) {
+      return byLength;
+    }
     for (var k = 0; k < endI - i; k++) {
       final digit = x.codeUnitAt(i + k) - y.codeUnitAt(j + k);
-      if (digit != 0) return digit;
+      if (digit != 0) {
+        return digit;
+      }
     }
     i = endI;
     j = endJ;

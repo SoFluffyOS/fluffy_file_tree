@@ -6,18 +6,28 @@ part of 'controller.dart';
 /// Only the controller changes nodes. A reload keeps the node of every
 /// entry whose ID stays, with its state and children.
 class FileTreeNode {
-  FileTreeNode._(FileTreeEntry entry, this.parent, this.depth)
-    : _entry = entry,
-      _lower = entry.name.toLowerCase();
+  FileTreeNode._(
+    FileTreeEntry entry,
+    this.parent,
+    this.depth, {
+    bool draft = false,
+  }) : _entry = entry,
+       _lower = entry.name.toLowerCase(),
+       isDraft = draft;
 
   FileTreeEntry _entry;
   String _lower;
 
-  /// The folder holding this node, or null for the root.
+  /// The node holding this one, or null for the root.
   final FileTreeNode? parent;
 
   /// How far the node is indented: 0 for the top rows of the tree.
   final int depth;
+
+  /// Whether this row stands for an entry being created: it shows while
+  /// [FileTreeController.startCreate] waits for a name, and is not in
+  /// [FileTreeController.nodeOf].
+  final bool isDraft;
 
   List<FileTreeNode>? _loaded;
   List<FileTreeNode> _shown = const [];
@@ -49,20 +59,25 @@ class FileTreeNode {
   /// Whether the node is a folder.
   bool get isFolder => _entry.isFolder;
 
-  /// Whether the folder is open.
+  /// Whether the node has children to show: a folder, or a file with
+  /// nested files.
+  bool get isExpandable => _entry.isExpandable;
+
+  /// Whether the node is open.
   bool get isExpanded => _expanded;
 
-  /// Whether the folder's children are loading.
+  /// Whether the node's children are loading.
   bool get isLoading => _loading;
 
-  /// Whether the folder's children have been loaded.
+  /// Whether the node's children have been loaded.
   bool get isLoaded => _loaded != null;
 
-  /// Why the folder could not be listed on its last attempt, or null.
+  /// Why the node's children could not be listed on the last attempt, or
+  /// null.
   Object? get error => _error;
 
   /// The children the tree shows under the current rules, such as hidden
-  /// items and the filter. Empty until the folder loads.
+  /// items and the filter. Empty until the node loads.
   List<FileTreeNode> get children => List.unmodifiable(_shown);
 
   /// The row index this node is drawn at, or -1 when it is not visible.
@@ -81,8 +96,21 @@ class FileTreeNode {
   /// freed memory.
   bool get isDisposed => _disposed;
 
+  /// Whether [ancestor] holds this node, at any depth.
+  bool isInside(FileTreeNode ancestor) {
+    for (var up = parent; up != null; up = up.parent) {
+      if (up == ancestor) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   set _entryValue(FileTreeEntry value) {
-    if (value.name != _entry.name) _lower = value.name.toLowerCase();
+    if (value.name != _entry.name) {
+      _lower = value.name.toLowerCase();
+    }
     _entry = value;
   }
 

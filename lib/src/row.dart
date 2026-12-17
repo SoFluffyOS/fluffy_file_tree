@@ -4,67 +4,136 @@ import 'package:flutter/widgets.dart';
 
 import 'controller.dart';
 import 'icons.dart';
+import 'name_field.dart';
 import 'theme.dart';
 
-/// Where a row's chevron sits, measured from the row's start edge.
-double chevronStart(FileTreeThemeData theme, int depth) =>
-    theme.padding.left + depth * theme.indent;
-
-/// How a [FileTreeView] draws one row: background, indent guides, chevron,
-/// icon, name and an optional [trailing] widget.
+/// Everything about one row that a row builder needs to draw it.
 ///
-/// Use it from a `rowBuilder` to wrap or extend the default row.
-class FileTreeRowContent extends StatelessWidget {
-  /// Creates the content of [node]'s row.
-  const FileTreeRowContent({
-    super.key,
+/// [FileTreeView] makes one per visible row and passes it to its
+/// `rowBuilder`; [FileTreeRowContent] draws the default row from it.
+@immutable
+class FileTreeRowDetails {
+  /// Describes [node]'s row.
+  const FileTreeRowDetails({
     required this.node,
+    required this.controller,
     required this.theme,
     required this.height,
-    this.selected = false,
-    this.focused = false,
-    this.treeFocused = false,
-    this.hovered = false,
-    this.dropping = false,
-    this.joinAbove = false,
-    this.joinBelow = false,
-    this.filter = '',
-    this.trailing,
+    this.isSelected = false,
+    this.isFocused = false,
+    this.isTreeFocused = false,
+    this.isHovered = false,
+    this.isDropTarget = false,
+    this.joinsAbove = false,
+    this.joinsBelow = false,
+    this.isPinned = false,
   });
 
   /// The row's node.
   final FileTreeNode node;
 
-  /// The tree's theme, completed with defaults.
+  /// The tree the row belongs to.
+  final FileTreeController controller;
+
+  /// The tree's theme.
   final FileTreeThemeData theme;
 
-  /// The row's height.
+  /// The row's height, with text scaling.
   final double height;
 
   /// Whether the row is selected.
-  final bool selected;
+  final bool isSelected;
 
-  /// Whether the row has the keyboard focus.
-  final bool focused;
+  /// Whether the row has the keyboard focus within the tree.
+  final bool isFocused;
 
   /// Whether the tree has the keyboard focus.
-  final bool treeFocused;
+  final bool isTreeFocused;
 
   /// Whether the pointer is over the row.
-  final bool hovered;
+  final bool isHovered;
 
-  /// Whether dragged items would drop into this folder.
-  final bool dropping;
+  /// Whether the items being dragged would drop into this folder.
+  final bool isDropTarget;
 
-  /// Whether the row above shares this row's background, so the corners
-  /// between them stay square.
-  final bool joinAbove;
+  /// Whether the row above is selected too, so their backgrounds join.
+  final bool joinsAbove;
 
-  /// Whether the row below shares this row's background.
-  final bool joinBelow;
+  /// Whether the row below is selected too, so their backgrounds join.
+  final bool joinsBelow;
 
-  /// The filter text in lower case, to highlight in the name.
-  final String filter;
+  /// Whether this is a copy of a folder pinned at the top while its
+  /// contents scroll.
+  final bool isPinned;
+
+  /// Whether the row shows a name field: see [FileTreeController.edit].
+  bool get isEditing => controller.edit?.node == node;
+
+  /// The filter text in lower case, to highlight in names.
+  String get filter => controller.filter;
+
+  /// Where the row's leading slot starts, from its start edge.
+  double get slotStart => theme.slotStart(node.depth);
+
+  /// Where the row's name starts, from its start edge.
+  double get nameStart => slotStart + theme.slotWidth + theme.gap;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FileTreeRowDetails &&
+      other.node == node &&
+      other.controller == controller &&
+      other.theme == theme &&
+      other.height == height &&
+      other.isSelected == isSelected &&
+      other.isFocused == isFocused &&
+      other.isTreeFocused == isTreeFocused &&
+      other.isHovered == isHovered &&
+      other.isDropTarget == isDropTarget &&
+      other.joinsAbove == joinsAbove &&
+      other.joinsBelow == joinsBelow &&
+      other.isPinned == isPinned;
+
+  @override
+  int get hashCode => Object.hash(
+    node,
+    controller,
+    theme,
+    height,
+    isSelected,
+    isFocused,
+    isTreeFocused,
+    isHovered,
+    isDropTarget,
+    joinsAbove,
+    joinsBelow,
+    isPinned,
+  );
+}
+
+/// The default row: background, indent guides, the leading slot, the name
+/// (or a name field while editing) and an optional [trailing] widget.
+///
+/// Return it from a `rowBuilder` with your own [icon], [nameStyle] or
+/// [trailing], such as a file type icon or a version control badge.
+class FileTreeRowContent extends StatelessWidget {
+  /// Draws the row [details] describes.
+  const FileTreeRowContent(
+    this.details, {
+    super.key,
+    this.icon,
+    this.nameStyle,
+    this.trailing,
+  });
+
+  /// The row to draw.
+  final FileTreeRowDetails details;
+
+  /// Replaces the default folder or file icon.
+  final Widget? icon;
+
+  /// Merged into the theme's text style for the name.
+  final TextStyle? nameStyle;
 
   /// A widget at the end of the row.
   final Widget? trailing;
@@ -72,90 +141,34 @@ class FileTreeRowContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final background = dropping
-        ? theme.dropTarget
-        : selected
-        ? (treeFocused ? theme.selection : theme.selectionInactive)
-        : hovered
-        ? theme.hover
-        : null;
-    final hidden = node.entry.isHidden;
-    final ink = hidden ? theme.muted! : theme.foreground!;
-    final open = node.isExpanded && node.isFolder;
-    final icon =
-        theme.iconBuilder?.call(context, node, open) ??
-        (node.isFolder
-            ? FolderIcon(
-                color: hidden
-                    ? theme.folderColor!.withValues(alpha: .55)
-                    : theme.folderColor!,
-                open: open,
-                size: theme.iconSize,
-              )
-            : FileIcon(color: theme.fileColor!, size: theme.iconSize));
-    final start = chevronStart(theme, node.depth);
-
-    final Widget chevron = switch (node) {
-      FileTreeNode(isLoading: true) => _Spinner(
-        color: theme.muted!,
-        size: theme.iconSize,
-      ),
-      FileTreeNode(isFolder: true) => Transform.flip(
-        flipX: rtl,
-        child: ChevronIcon(
-          color: theme.muted!,
-          open: open,
-          size: theme.iconSize,
-        ),
-      ),
-      _ => SizedBox.square(dimension: theme.iconSize),
-    };
-    final leading = switch (theme.leading) {
-      FileTreeLeading.chevronAndIcon => [
-        chevron,
-        SizedBox(width: theme.gap / 2),
-        icon,
-      ],
-      FileTreeLeading.chevron when node.isFolder => [chevron],
-      FileTreeLeading.icon when node.isLoading => [chevron],
-      _ => [icon],
-    };
+    final node = details.node;
+    final theme = details.theme;
 
     return CustomPaint(
-      painter: theme.showGuides && node.depth > 0
-          ? _GuidePainter(depth: node.depth, theme: theme, rtl: rtl)
-          : null,
+      painter: switch (theme.showGuides && node.depth > 0) {
+        true => _GuidePainter(depth: node.depth, theme: theme, rtl: rtl),
+        false => null,
+      },
       child: DecoratedBox(
-        decoration: _Highlight(
-          color: background,
-          radius: theme.radius.copyWith(
-            topLeft: joinAbove && background != null ? Radius.zero : null,
-            topRight: joinAbove && background != null ? Radius.zero : null,
-            bottomLeft: joinBelow && background != null ? Radius.zero : null,
-            bottomRight: joinBelow && background != null ? Radius.zero : null,
-          ),
-          focus: focused && treeFocused ? theme.focus : null,
-          fullRadius: theme.radius,
-          inset: theme.highlightInset,
-        ),
+        decoration: _highlight(),
         child: SizedBox(
-          height: height,
+          height: details.height,
           child: Row(
             children: [
-              SizedBox(width: start),
-              ...leading,
+              SizedBox(width: details.slotStart),
+              ..._leading(rtl),
               SizedBox(width: theme.gap),
-              Expanded(child: _name(ink)),
+              Expanded(child: _name()),
               if (node.error != null)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 6),
                   child: Text(
                     "Couldn't open",
-                    style: theme.textStyle!.copyWith(color: theme.muted),
+                    style: theme.textStyle.copyWith(color: theme.error),
                   ),
                 ),
               ?trailing,
-              SizedBox(width: theme.padding.right),
+              SizedBox(width: theme.padding),
             ],
           ),
         ),
@@ -163,10 +176,115 @@ class FileTreeRowContent extends StatelessWidget {
     );
   }
 
-  Widget _name(Color ink) {
-    final style = theme.textStyle!.copyWith(color: ink);
+  _Highlight _highlight() {
+    final theme = details.theme;
+    final background = switch (details) {
+      FileTreeRowDetails(isDropTarget: true) => theme.dropTarget,
+      FileTreeRowDetails(isSelected: true, isTreeFocused: true) =>
+        theme.selection,
+      FileTreeRowDetails(isSelected: true) => theme.selectionInactive,
+      FileTreeRowDetails(isHovered: true, isPinned: false) => theme.hover,
+      _ => null,
+    };
+    final squareTop = details.joinsAbove && background != null;
+    final squareBottom = details.joinsBelow && background != null;
+    final showFocus =
+        details.isFocused && details.isTreeFocused && !details.isPinned;
+    final topCorner = switch (squareTop) {
+      true => Radius.zero,
+      false => null,
+    };
+    final bottomCorner = switch (squareBottom) {
+      true => Radius.zero,
+      false => null,
+    };
+
+    return _Highlight(
+      color: background,
+      radius: theme.radius.copyWith(
+        topLeft: topCorner,
+        topRight: topCorner,
+        bottomLeft: bottomCorner,
+        bottomRight: bottomCorner,
+      ),
+      focus: switch (showFocus) {
+        true => theme.focus,
+        false => null,
+      },
+      fullRadius: theme.radius,
+      inset: theme.highlightInset,
+    );
+  }
+
+  List<Widget> _leading(bool rtl) {
+    final node = details.node;
+    final theme = details.theme;
+    final open = node.isExpanded;
+    final folderColor = switch (node.entry.isHidden) {
+      true => theme.folderColor.withValues(alpha: .55),
+      false => theme.folderColor,
+    };
+    final Widget entryIcon =
+        icon ??
+        switch (node.isFolder) {
+          true => FolderIcon(
+            color: folderColor,
+            open: open,
+            size: theme.iconSize,
+          ),
+          false => FileIcon(color: theme.fileColor, size: theme.iconSize),
+        };
+    final Widget chevron = switch (node) {
+      FileTreeNode(isLoading: true) => _Spinner(
+        color: theme.muted,
+        size: theme.iconSize,
+      ),
+      FileTreeNode(isExpandable: true) => Transform.flip(
+        flipX: rtl,
+        child: ChevronIcon(
+          color: theme.muted,
+          open: open,
+          size: theme.iconSize,
+        ),
+      ),
+      _ => SizedBox.square(dimension: theme.iconSize),
+    };
+    // With one slot, a file holding nested files shows a chevron, as a
+    // loading folder shows its spinner, so both read as something to open.
+    final nestsFiles = node.isExpandable && !node.isFolder;
+
+    return switch (theme.leading) {
+      FileTreeLeading.chevronAndIcon => [
+        chevron,
+        SizedBox(width: theme.gap / 2),
+        entryIcon,
+      ],
+      FileTreeLeading.icon when node.isLoading || nestsFiles => [chevron],
+      FileTreeLeading.chevron when node.isExpandable || node.isLoading => [
+        chevron,
+      ],
+      _ => [entryIcon],
+    };
+  }
+
+  Widget _name() {
+    final node = details.node;
+    final theme = details.theme;
+    final ink = switch (node.entry.isHidden) {
+      true => theme.muted,
+      false => theme.foreground,
+    };
+    final style = theme.textStyle.copyWith(color: ink).merge(nameStyle);
+    if (details.isEditing) {
+      return FileTreeNameField(details, style: style);
+    }
+
     final name = node.name;
-    final at = filter.isEmpty ? -1 : name.toLowerCase().indexOf(filter);
+    final filter = details.filter;
+    final at = switch (filter.isEmpty) {
+      true => -1,
+      false => name.toLowerCase().indexOf(filter),
+    };
     if (at < 0) {
       return Text(
         name,
@@ -176,6 +294,7 @@ class FileTreeRowContent extends StatelessWidget {
         softWrap: false,
       );
     }
+
     return Text.rich(
       TextSpan(
         style: style,
@@ -209,11 +328,14 @@ class _GuidePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = theme.guide!
+      ..color = theme.guide
       ..strokeWidth = 1;
     for (var level = 0; level < depth; level++) {
-      final fromStart = chevronStart(theme, level) + theme.iconSize / 2 + .5;
-      final x = rtl ? size.width - fromStart : fromStart;
+      final fromStart = theme.slotStart(level) + theme.iconSize / 2 + .5;
+      final x = switch (rtl) {
+        true => size.width - fromStart,
+        false => fromStart,
+      };
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
     }
   }
@@ -264,22 +386,18 @@ class _ArcPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final inset = size.width * .22;
-    canvas.drawArc(
-      Rect.fromLTWH(
-        inset,
-        inset,
-        size.width - inset * 2,
-        size.height - inset * 2,
-      ),
-      0,
-      math.pi * 1.4,
-      false,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = size.width / 10
-        ..strokeCap = StrokeCap.round,
+    final bounds = Rect.fromLTWH(
+      inset,
+      inset,
+      size.width - inset * 2,
+      size.height - inset * 2,
     );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width / 10
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(bounds, 0, math.pi * 1.4, false, paint);
   }
 
   @override
@@ -327,23 +445,26 @@ class _HighlightPainter extends BoxPainter {
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
     final size = configuration.size;
-    if (size == null) return;
-    final d = decoration;
+    if (size == null) {
+      return;
+    }
+
     final rect = Rect.fromLTWH(
-      offset.dx + d.inset,
+      offset.dx + decoration.inset,
       offset.dy,
-      size.width - d.inset * 2,
+      size.width - decoration.inset * 2,
       size.height,
     );
-    if (d.color case final color?) {
-      canvas.drawRRect(d.radius.toRRect(rect), Paint()..color = color);
+    if (decoration.color case final color?) {
+      canvas.drawRRect(decoration.radius.toRRect(rect), Paint()..color = color);
     }
-    if (d.focus case final focus?) {
+    if (decoration.focus case final focus?) {
+      final outline = Paint()
+        ..color = focus
+        ..style = PaintingStyle.stroke;
       canvas.drawRRect(
-        d.fullRadius.toRRect(rect.deflate(.5)),
-        Paint()
-          ..color = focus
-          ..style = PaintingStyle.stroke,
+        decoration.fullRadius.toRRect(rect.deflate(.5)),
+        outline,
       );
     }
   }

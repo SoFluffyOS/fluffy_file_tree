@@ -8,6 +8,7 @@ import 'entry.dart';
 import 'natural.dart';
 import 'source.dart';
 
+part 'edit.dart';
 part 'node.dart';
 
 /// Orders the entries of one folder. Return a negative number when [a]
@@ -15,12 +16,15 @@ part 'node.dart';
 typedef FileTreeComparator = int Function(FileTreeEntry a, FileTreeEntry b);
 
 /// The state of one tree: loaded folders, which are open, the rows on
-/// screen, the selection, the focus and the filter.
+/// screen, the selection, the focus, the filter and any name being typed.
 ///
 /// Folders load from [source] the first time they open. Open folders are
 /// watched when the source can watch, and changes are batched into
-/// reloads. Expanding or collapsing a folder changes only that folder's
-/// rows, so the cost does not grow with the size of the tree.
+/// reloads. Opening or closing a folder changes only that folder's rows,
+/// so the cost does not grow with the size of the tree.
+///
+/// The controller holds no widgets: any view can show [rows] and call its
+/// methods. [FileTreeView] is one.
 class FileTreeController extends ChangeNotifier {
   /// Creates a tree of [rootId] from [source] and starts loading it.
   ///
@@ -43,7 +47,10 @@ class FileTreeController extends ChangeNotifier {
     _root = FileTreeNode._(
       FileTreeEntry(id: rootId, name: rootId, isFolder: true),
       null,
-      showRoot ? 0 : -1,
+      switch (showRoot) {
+        true => 0,
+        false => -1,
+      },
     );
     _root._expanded = true;
     _nodes[rootId] = _root;
@@ -63,7 +70,7 @@ class FileTreeController extends ChangeNotifier {
   /// Whether open folders follow changes the source reports.
   final bool watch;
 
-  /// How many loaded nodes to keep before collapsed folders give up their
+  /// How many loaded nodes to keep before closed folders give up their
   /// children. They load again when opened.
   final int maxLoadedNodes;
 
@@ -90,11 +97,12 @@ class FileTreeController extends ChangeNotifier {
   final _selection = <String>{};
   String? _anchor;
   String? _focus;
+  FileTreeEdit? _edit;
 
   final _pending = <String>{};
   DateTime? _firstPending;
   Timer? _batch;
-  final _reveals = StreamController<String>.broadcast();
+  final _reveals = StreamController<FileTreeNode>.broadcast();
 
   // ---------------------------------------------------------------- state
 
@@ -116,7 +124,10 @@ class FileTreeController extends ChangeNotifier {
   /// Whether hidden entries show.
   bool get showHidden => _showHidden;
   set showHidden(bool value) {
-    if (value == _showHidden) return;
+    if (value == _showHidden) {
+      return;
+    }
+
     _showHidden = value;
     _rebuild();
   }
@@ -128,7 +139,9 @@ class FileTreeController extends ChangeNotifier {
   set sort(FileTreeComparator? value) {
     _sort = value;
     for (final node in _nodes.values) {
-      if (node._loaded case final children?) _sortChildren(children);
+      if (node._loaded case final children?) {
+        _sortChildren(children);
+      }
     }
     _rebuild();
   }
@@ -138,21 +151,24 @@ class FileTreeController extends ChangeNotifier {
   String get filter => _filter;
   set filter(String value) {
     final query = value.toLowerCase();
-    if (query == _filter) return;
+    if (query == _filter) {
+      return;
+    }
+
     _filter = query;
     _rebuild();
   }
 
   bool get _filtering => _filter.isNotEmpty;
 
-  /// The IDs of the open folders, to save and pass to [expandAll] later.
+  /// The IDs of the open nodes, to save and pass to [expandAll] later.
   Set<String> get expandedIds => {
     for (final node in _nodes.values)
       if (node._expanded && node != _root) node.id,
   };
 
-  /// Row indexes the view should bring into sight, such as after [reveal].
-  Stream<String> get revealRequests => _reveals.stream;
+  /// Rows a view should scroll into sight, such as after [reveal].
+  Stream<FileTreeNode> get revealRequests => _reveals.stream;
 
   // ------------------------------------------------------------ selection
 
@@ -170,6 +186,7 @@ class FileTreeController extends ChangeNotifier {
       for (final id in _selection)
         if (_nodes[id] case final node? when node._row < 0) node,
     ];
+
     return [
       for (final node in [...visible, ...hidden]) node.entry,
     ];
@@ -181,12 +198,21 @@ class FileTreeController extends ChangeNotifier {
   /// The row the keyboard acts on.
   String? get focusedId => _focus;
 
+  /// The node of [focusedId], or null.
+  FileTreeNode? get focusedNode => switch (_focus) {
+    final id? => _nodes[id],
+    null => null,
+  };
+
   /// Where a range selection starts.
   String? get anchorId => _anchor;
 
   /// Moves the keyboard focus to [id] without changing the selection.
   void focus(String? id) {
-    if (_focus == id) return;
+    if (_focus == id) {
+      return;
+    }
+
     _focus = id;
     _notify();
   }
@@ -194,27 +220,36 @@ class FileTreeController extends ChangeNotifier {
   /// Selects [id] the way a click does: alone, or with [toggle] added or
   /// removed, or with [extend] the range from the anchor.
   void select(String id, {bool toggle = false, bool extend = false}) {
-    if (extend && _anchor != null) {
-      final from = _nodes[_anchor!]?._row ?? -1;
-      final to = _nodes[id]?._row ?? -1;
-      if (from >= 0 && to >= 0) {
-        if (!toggle) _selection.clear();
-        final start = from < to ? from : to;
-        final end = from < to ? to : from;
-        for (var i = start; i <= end; i++) {
-          _selection.add(_rows[i].id);
-        }
-        _focus = id;
-        _notify();
-        return;
-      }
+    if (!_nodes.containsKey(id)) {
+      return;
     }
-    if (toggle) {
-      if (!_selection.remove(id)) _selection.add(id);
-    } else {
-      _selection
-        ..clear()
-        ..add(id);
+
+    final from = switch (_anchor) {
+      final anchor? => _nodes[anchor]?._row ?? -1,
+      null => -1,
+    };
+    final to = _nodes[id]?._row ?? -1;
+    if (extend && from >= 0 && to >= 0) {
+      if (!toggle) {
+        _selection.clear();
+      }
+      final (start, end) = switch (from < to) {
+        true => (from, to),
+        false => (to, from),
+      };
+      for (var i = start; i <= end; i++) {
+        _selection.add(_rows[i].id);
+      }
+      _focus = id;
+      _notify();
+      return;
+    }
+
+    if (!toggle) {
+      _selection.clear();
+      _selection.add(id);
+    } else if (!_selection.remove(id)) {
+      _selection.add(id);
     }
     _anchor = id;
     _focus = id;
@@ -223,22 +258,31 @@ class FileTreeController extends ChangeNotifier {
 
   /// Selects every visible row.
   void selectAll() {
-    _selection.addAll(_rows.map((node) => node.id));
+    _selection.addAll([
+      for (final node in _rows)
+        if (!node.isDraft) node.id,
+    ]);
     _notify();
   }
 
   /// Selects nothing.
   void clearSelection() {
-    if (_selection.isEmpty) return;
+    if (_selection.isEmpty) {
+      return;
+    }
+
     _selection.clear();
     _notify();
   }
 
   // ---------------------------------------------------------- open, close
 
-  /// Opens [node] and loads it if needed.
+  /// Opens [node] and loads its children if needed.
   Future<void> expand(FileTreeNode node) async {
-    if (!node.isFolder || node._disposed) return;
+    if (!node.isExpandable || node._disposed || node.isDraft) {
+      return;
+    }
+
     if (!node._expanded) {
       node._expanded = true;
       if (_filtering) {
@@ -249,17 +293,27 @@ class FileTreeController extends ChangeNotifier {
       _subscribe(node);
       _notify();
     }
-    if (!node.isLoaded || node._stale) await _load(node);
+    if (!node.isLoaded || node._stale) {
+      await _load(node);
+    }
   }
 
   /// Closes [node].
   void collapse(FileTreeNode node) {
-    if (!node._expanded || node == _root && !showRoot) return;
+    final isHiddenRoot = node == _root && !showRoot;
+    if (!node._expanded || isHiddenRoot) {
+      return;
+    }
+
     node._expanded = false;
+    if (_edit case final edit? when edit.node.isInside(node)) {
+      _finishEdit(null);
+    }
     if (_filtering) {
       _rebuild();
       return;
     }
+
     _removeSpan(node);
     _moveFocusOutOf(node);
     _unsubscribe(node);
@@ -272,18 +326,19 @@ class FileTreeController extends ChangeNotifier {
       collapse(node);
       return;
     }
+
     await expand(node);
   }
 
-  /// Opens the folders with the given IDs that are loaded or become loaded
+  /// Opens the nodes with the given IDs that are loaded or become loaded
   /// as their parents open, such as a saved [expandedIds].
   Future<void> expandAll(Iterable<String> ids) async {
     final wanted = ids.toSet();
-    Future<void> open(FileTreeNode folder) async {
-      await expand(folder);
+    Future<void> open(FileTreeNode node) async {
+      await expand(node);
       final next = [
-        for (final child in folder._loaded ?? const <FileTreeNode>[])
-          if (child.isFolder && wanted.contains(child.id)) child,
+        for (final child in node._loaded ?? const <FileTreeNode>[])
+          if (child.isExpandable && wanted.contains(child.id)) child,
       ];
       await Future.wait(next.map(open));
     }
@@ -292,20 +347,25 @@ class FileTreeController extends ChangeNotifier {
     await open(_root);
   }
 
-  /// Opens the folders inside [node], one level down, loading them.
+  /// Opens the nodes inside [node], one level down, loading them.
   Future<void> expandChildren(FileTreeNode node) async {
     await expand(node);
     await Future.wait([
       for (final child in node._shown)
-        if (child.isFolder) expand(child),
+        if (child.isExpandable) expand(child),
     ]);
   }
 
-  /// Closes every folder.
+  /// Closes every node.
   void collapseAll() {
+    _finishEdit(null);
     for (final node in _nodes.values) {
-      if (node == _root && !showRoot) continue;
-      if (node._expanded) _unsubscribe(node);
+      if (node == _root && !showRoot) {
+        continue;
+      }
+      if (node._expanded) {
+        _unsubscribe(node);
+      }
       node._expanded = false;
     }
     _rebuild();
@@ -315,49 +375,170 @@ class FileTreeController extends ChangeNotifier {
   /// scrolls to it. Needs [FileTreeSource.parentOf].
   Future<bool> reveal(String id, {bool select = true}) async {
     await _ready;
+
     // The folders to open, nearest first, up to one already open on screen.
     final chain = <String>[];
     for (var parent = source.parentOf(id); parent != null;) {
       chain.add(parent);
       final node = _nodes[parent];
       final openOnScreen = node != null && node._expanded && _inRows(node);
-      if (parent == _root.id || openOnScreen) break;
+      if (parent == _root.id || openOnScreen) {
+        break;
+      }
       parent = source.parentOf(parent);
     }
     for (final folderId in chain.reversed) {
       final folder = _nodes[folderId];
-      if (folder == null) return false;
+      if (folder == null) {
+        return false;
+      }
       await expand(folder);
     }
+
     final node = _nodes[id];
-    if (node == null || node._row < 0) return false;
+    if (node == null || node._row < 0) {
+      return false;
+    }
     if (select) {
       this.select(id);
     } else {
       focus(id);
     }
-    _reveals.add(id);
+    _reveals.add(node);
     return true;
+  }
+
+  // ---------------------------------------------------------------- edits
+
+  /// The entry being named, or null.
+  FileTreeEdit? get edit => _edit;
+
+  /// Shows a name field in [id]'s row. Completes with the name typed, or
+  /// null when the edit is cancelled or replaced.
+  ///
+  /// The tree does not rename anything: do that with the name, then let
+  /// the source's watch or [refresh] show it. [check] can refuse names,
+  /// such as one a sibling already has.
+  Future<String?> startRename(String id, {FileTreeNameCheck? check}) async {
+    final node = _nodes[id];
+    if (node == null || node._row < 0 || node == _root) {
+      return null;
+    }
+
+    _finishEdit(null);
+    final edit = FileTreeEdit._(node, check);
+    _edit = edit;
+    select(id);
+    _reveals.add(node);
+    return edit._done.future;
+  }
+
+  /// Opens the folder [folderId] and shows an empty row in it with a name
+  /// field, for a new folder when [isFolder], or else a new file.
+  /// Completes with the name typed, or null when the edit is cancelled or
+  /// replaced.
+  ///
+  /// The tree creates nothing: do that with the name, then let the
+  /// source's watch or [refresh] show it.
+  Future<String?> startCreate(
+    String folderId, {
+    required bool isFolder,
+    FileTreeNameCheck? check,
+  }) async {
+    final folder = _nodes[folderId];
+    if (folder == null || !folder.isFolder) {
+      return null;
+    }
+
+    _finishEdit(null);
+    await expand(folder);
+    if (_disposed || folder._disposed || !_open(folder) || !_inRows(folder)) {
+      return null;
+    }
+
+    final draft = FileTreeNode._(
+      FileTreeEntry(id: '$folderId\u0000new', name: '', isFolder: isFolder),
+      folder,
+      folder.depth + 1,
+      draft: true,
+    );
+    final edit = FileTreeEdit._(draft, check);
+    _edit = edit;
+    _rebuildFolder(folder);
+    _notify();
+    _reveals.add(draft);
+    return edit._done.future;
+  }
+
+  /// Ends the edit with [name]. Returns why the name cannot be used and
+  /// keeps editing, or returns null once done. An empty or unchanged name
+  /// cancels the edit.
+  String? commitEdit(String name) {
+    final edit = _edit;
+    if (edit == null) {
+      return null;
+    }
+
+    final trimmed = name.trim();
+    final unchanged = !edit.isNew && trimmed == edit.node.name;
+    if (trimmed.isEmpty || unchanged) {
+      _finishEdit(null);
+      return null;
+    }
+
+    final problem = edit.check(trimmed);
+    if (problem != null) {
+      return problem;
+    }
+
+    _finishEdit(trimmed);
+    return null;
+  }
+
+  /// Ends the edit without a name.
+  void cancelEdit() => _finishEdit(null);
+
+  void _finishEdit(String? name) {
+    final edit = _edit;
+    if (edit == null) {
+      return;
+    }
+
+    _edit = null;
+    if (edit.node.parent case final folder? when edit.isNew) {
+      _rebuildFolder(folder);
+    }
+    _notify();
+    edit._done.complete(name);
   }
 
   // -------------------------------------------------------------- loading
 
-  /// Reloads the folder [id], or the root. A call while that folder loads
+  /// Reloads the node [id], or the root. A call while that node loads
   /// makes exactly one more load after it.
   Future<void> refresh([String? id]) {
-    final node = id == null ? _root : _nodes[id];
-    if (node == null || !node.isFolder) return Future<void>.value();
+    final node = switch (id) {
+      final id? => _nodes[id],
+      null => _root,
+    };
+    if (node == null || !node.isExpandable) {
+      return Future<void>.value();
+    }
+
     return _load(node);
   }
 
   Future<void> _start() async {
     try {
       final entry = await source.stat(_root.id);
-      if (_disposed) return;
+      if (_disposed) {
+        return;
+      }
       _root._entryValue = entry;
     } on Object {
       // The root's own details are cosmetic; its listing reports problems.
     }
+
     _subscribe(_root);
     await _load(_root);
   }
@@ -367,6 +548,7 @@ class FileTreeController extends ChangeNotifier {
       node._runAgain = true;
       return running;
     }
+
     return node._running = _loadUntilCurrent(node);
   }
 
@@ -383,24 +565,27 @@ class FileTreeController extends ChangeNotifier {
 
   Future<void> _loadOnce(FileTreeNode node) async {
     final generation = ++node._generation;
+    bool current() =>
+        !_disposed && !node._disposed && generation == node._generation;
+
     node._loading = true;
     _notify();
     try {
       final entries = await source.list(node.id);
-      if (_disposed || node._disposed || generation != node._generation) {
+      if (!current()) {
         return;
       }
       node._error = null;
       _applyChildren(node, entries);
     } on Object catch (error) {
-      if (_disposed || node._disposed || generation != node._generation) {
+      if (!current()) {
         return;
       }
       node._error = error;
       node._loaded ??= [];
       _rebuildFolder(node);
     } finally {
-      if (!_disposed && !node._disposed && generation == node._generation) {
+      if (current()) {
         node._loading = false;
         _notify();
       }
@@ -415,34 +600,53 @@ class FileTreeController extends ChangeNotifier {
     final children = <FileTreeNode>[];
     for (final entry in entries) {
       final kept = old.remove(entry.id);
-      if (kept != null && kept.isFolder == entry.isFolder) {
+      final sameKind =
+          kept != null &&
+          kept.isFolder == entry.isFolder &&
+          kept.isExpandable == entry.isExpandable;
+      if (kept != null && sameKind) {
         kept._entryValue = entry;
         children.add(kept);
         continue;
       }
-      if (kept != null) _disposeTree(kept);
+      if (kept != null) {
+        _disposeTree(kept);
+      }
       final child = FileTreeNode._(entry, node, node.depth + 1);
       _nodes[entry.id] = child;
       children.add(child);
     }
     old.values.forEach(_disposeTree);
+
     _sortChildren(children);
     node._loaded = children;
     node._stale = false;
     _rebuildFolder(node);
+
     _selection.removeWhere((id) => !_nodes.containsKey(id));
-    if (_focus != null && !_nodes.containsKey(_focus)) _focus = null;
+    if (_focus case final id? when !_nodes.containsKey(id)) {
+      _focus = null;
+    }
+    if (_edit case final edit? when edit.node._disposed) {
+      _finishEdit(null);
+    }
     _limitMemory();
   }
 
   void _sortChildren(List<FileTreeNode> children) {
-    final custom = _sort;
-    if (custom != null) {
+    if (_sort case final custom?) {
       children.sort((a, b) => custom(a.entry, b.entry));
       return;
     }
+
     children.sort((a, b) {
-      if (a.isFolder != b.isFolder) return a.isFolder ? -1 : 1;
+      if (a.isFolder != b.isFolder) {
+        return switch (a.isFolder) {
+          true => -1,
+          false => 1,
+        };
+      }
+
       return compareNaturalLower(a._lower, b._lower, a.name, b.name);
     });
   }
@@ -451,7 +655,9 @@ class FileTreeController extends ChangeNotifier {
     node._disposed = true;
     node._row = -1;
     _unsubscribe(node);
-    if (_nodes[node.id] == node) _nodes.remove(node.id);
+    if (_nodes[node.id] == node) {
+      _nodes.remove(node.id);
+    }
     for (final child in node._loaded ?? const <FileTreeNode>[]) {
       _disposeTree(child);
     }
@@ -460,8 +666,13 @@ class FileTreeController extends ChangeNotifier {
   // ----------------------------------------------------------------- rows
 
   bool _visible(FileTreeNode node) {
-    if (!_showHidden && node.entry.isHidden) return false;
-    if (_filtering) return node._matchesSelf || node._matchesBelow;
+    if (!_showHidden && node.entry.isHidden) {
+      return false;
+    }
+    if (_filtering) {
+      return node._matchesSelf || node._matchesBelow;
+    }
+
     return true;
   }
 
@@ -481,10 +692,33 @@ class FileTreeController extends ChangeNotifier {
     node._shown = shown;
   }
 
+  /// The children [node] shows as rows: its shown children, with the draft
+  /// of a new entry first among folders or first among files.
+  List<FileTreeNode> _rowChildren(FileTreeNode node) {
+    final shown = node._shown;
+    final edit = _edit;
+    if (edit == null || !edit.isNew || edit.node.parent != node) {
+      return shown;
+    }
+
+    final draft = edit.node;
+    final at = switch (draft.isFolder) {
+      true => 0,
+      false => shown.indexWhere((child) => !child.isFolder),
+    };
+    final index = switch (at) {
+      < 0 => shown.length,
+      _ => at,
+    };
+    return [...shown.sublist(0, index), draft, ...shown.sublist(index)];
+  }
+
   void _addSpan(FileTreeNode node, List<FileTreeNode> into) {
-    for (final child in node._shown) {
+    for (final child in _rowChildren(node)) {
       into.add(child);
-      if (child.isFolder && _open(child)) _addSpan(child, into);
+      if (child.isExpandable && _open(child)) {
+        _addSpan(child, into);
+      }
     }
   }
 
@@ -498,7 +732,10 @@ class FileTreeController extends ChangeNotifier {
   }
 
   void _insertSpan(FileTreeNode node) {
-    if (!_inRows(node) || !_open(node)) return;
+    if (!_inRows(node) || !_open(node)) {
+      return;
+    }
+
     final span = <FileTreeNode>[];
     _addSpan(node, span);
     final at = node._row + 1;
@@ -507,7 +744,10 @@ class FileTreeController extends ChangeNotifier {
   }
 
   void _removeSpan(FileTreeNode node) {
-    if (!_inRows(node)) return;
+    if (!_inRows(node)) {
+      return;
+    }
+
     final start = node._row + 1;
     var end = start;
     while (end < _rows.length && _rows[end].depth > node.depth) {
@@ -518,14 +758,17 @@ class FileTreeController extends ChangeNotifier {
     _renumber(start);
   }
 
-  /// Applies a folder's new children to the rows.
+  /// Applies a node's new children to the rows.
   void _rebuildFolder(FileTreeNode node) {
     if (_filtering) {
       _rebuild();
       return;
     }
+
     _refreshShown(node);
-    if (!_open(node)) return;
+    if (!_open(node)) {
+      return;
+    }
     _removeSpan(node);
     _insertSpan(node);
   }
@@ -533,15 +776,25 @@ class FileTreeController extends ChangeNotifier {
   /// Recomputes every rule and row: after the filter, hidden items or the
   /// order change.
   void _rebuild() {
-    if (_filtering) _matchFilter(_root);
+    if (_filtering) {
+      _matchFilter(_root);
+    }
     for (final node in _nodes.values) {
       node._row = -1;
-      if (node.isLoaded) _refreshShown(node);
+      if (node.isLoaded) {
+        _refreshShown(node);
+      }
     }
+
     _rows.clear();
-    if (showRoot) _rows.add(_root);
-    if (_open(_root) || !showRoot) _addSpan(_root, _rows);
+    if (showRoot) {
+      _rows.add(_root);
+    }
+    if (_open(_root) || !showRoot) {
+      _addSpan(_root, _rows);
+    }
     _renumber(0);
+
     if (_focus case final id? when (_nodes[id]?._row ?? -1) < 0) {
       _focus = null;
     }
@@ -553,30 +806,37 @@ class FileTreeController extends ChangeNotifier {
     var below = false;
     for (final child in node._loaded ?? const <FileTreeNode>[]) {
       if (!_showHidden && child.entry.isHidden) {
-        child._matchesSelf = child._matchesBelow = false;
+        child
+          .._matchesSelf = false
+          .._matchesBelow = false;
         continue;
       }
-      if (_matchFilter(child)) below = true;
+      if (_matchFilter(child)) {
+        below = true;
+      }
     }
     node._matchesBelow = below;
     return node._matchesSelf || below;
   }
 
   void _moveFocusOutOf(FileTreeNode folder) {
-    final focused = _focus == null ? null : _nodes[_focus!];
-    if (focused == null || focused._row >= 0) return;
-    for (FileTreeNode? up = focused.parent; up != null; up = up.parent) {
-      if (up == folder) {
-        _focus = folder.id;
-        return;
-      }
+    final focused = focusedNode;
+    if (focused == null || focused._row >= 0) {
+      return;
+    }
+
+    if (focused.isInside(folder)) {
+      _focus = folder.id;
     }
   }
 
   // --------------------------------------------------------------- memory
 
   void _limitMemory() {
-    if (_nodes.length <= maxLoadedNodes) return;
+    if (_nodes.length <= maxLoadedNodes) {
+      return;
+    }
+
     final candidates = <(FileTreeNode, int)>[];
     int count(FileTreeNode node) {
       var total = 1;
@@ -589,17 +849,25 @@ class FileTreeController extends ChangeNotifier {
           !node._expanded &&
           node._running == null &&
           !_holdsSelection(node);
-      if (droppable && total > 1) candidates.add((node, total));
+      if (droppable && total > 1) {
+        candidates.add((node, total));
+      }
       return total;
     }
 
     count(_root);
     candidates.sort((a, b) => b.$2.compareTo(a.$2));
+
     var excess = _nodes.length - maxLoadedNodes;
     for (final (node, total) in candidates) {
-      if (excess <= 0) break;
-      if (node._disposed) continue;
-      node._loaded!.forEach(_disposeTree);
+      if (excess <= 0) {
+        break;
+      }
+      final children = node._loaded;
+      if (node._disposed || children == null) {
+        continue;
+      }
+      children.forEach(_disposeTree);
       node._loaded = null;
       node._shown = const [];
       node._stale = false;
@@ -609,17 +877,21 @@ class FileTreeController extends ChangeNotifier {
 
   bool _holdsSelection(FileTreeNode folder) {
     for (final id in _selection) {
-      for (FileTreeNode? up = _nodes[id]?.parent; up != null; up = up.parent) {
-        if (up == folder) return true;
+      if (_nodes[id]?.isInside(folder) ?? false) {
+        return true;
       }
     }
+
     return false;
   }
 
   // ------------------------------------------------------------- watching
 
   void _subscribe(FileTreeNode node) {
-    if (!watch || node._watching != null) return;
+    if (!watch || node._watching != null) {
+      return;
+    }
+
     node._watching = source
         .watch(node.id)
         ?.listen((change) => _changed(change.folderId), onError: (Object _) {});
@@ -627,36 +899,46 @@ class FileTreeController extends ChangeNotifier {
 
   void _unsubscribe(FileTreeNode node) {
     final watching = node._watching;
-    if (watching == null) return;
+    if (watching == null) {
+      return;
+    }
+
     unawaited(watching.cancel());
     node._watching = null;
     // Changes are not followed while closed, so the next open reloads.
-    if (node.isLoaded) node._stale = true;
+    if (node.isLoaded) {
+      node._stale = true;
+    }
   }
 
   void _changed(String folderId) {
-    if (_disposed) return;
+    if (_disposed) {
+      return;
+    }
+
     _pending.add(folderId);
     final now = clock.now();
     final first = _firstPending ??= now;
-    _batch?.cancel();
     final waited = now.difference(first);
-    _batch = Timer(
-      waited >= longestWait ? Duration.zero : quietPeriod,
-      _reloadChanged,
-    );
+    _batch?.cancel();
+    _batch = Timer(switch (waited >= longestWait) {
+      true => Duration.zero,
+      false => quietPeriod,
+    }, _reloadChanged);
   }
 
   void _reloadChanged() {
     _firstPending = null;
     final folders = _pending.toList();
     _pending.clear();
-    final targets = folders.length > burstFolders
-        ? [
-            for (final node in _nodes.values)
-              if (node.isLoaded && _open(node)) node,
-          ]
-        : [for (final id in folders) ?_nodes[id]];
+
+    final targets = switch (folders.length > burstFolders) {
+      true => [
+        for (final node in _nodes.values)
+          if (node.isLoaded && _open(node)) node,
+      ],
+      false => [for (final id in folders) ?_nodes[id]],
+    };
     for (final node in targets) {
       if (_open(node) || node == _root) {
         unawaited(_load(node));
@@ -669,12 +951,17 @@ class FileTreeController extends ChangeNotifier {
   // ---------------------------------------------------------------- misc
 
   void _notify() {
-    if (!_disposed) notifyListeners();
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
+    final edit = _edit;
+    _edit = null;
     _disposed = true;
+    edit?._done.complete(null);
     _batch?.cancel();
     for (final node in _nodes.values) {
       unawaited(node._watching?.cancel());

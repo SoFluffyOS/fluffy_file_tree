@@ -69,7 +69,11 @@ class _SlopPointerState extends MultiDragPointerState {
   @override
   void checkForResolutionAfterMove() {
     final slop = math.max(computeHitSlop(kind, gestureSettings), 6.0);
-    if (_pastSlop || pendingDelta!.distance <= slop) return;
+    final delta = pendingDelta;
+    if (_pastSlop || delta == null || delta.distance <= slop) {
+      return;
+    }
+
     _pastSlop = true;
     final starter = _starter;
     if (starter == null) {
@@ -99,9 +103,9 @@ class _SlopPointerState extends MultiDragPointerState {
 }
 
 /// The label that follows the pointer while rows are dragged.
-class FileTreeDragFeedback extends StatelessWidget {
+class DragLabel extends StatelessWidget {
   /// Creates a label for [data] in [style] over [background].
-  const FileTreeDragFeedback({
+  const DragLabel({
     super.key,
     required this.data,
     required this.style,

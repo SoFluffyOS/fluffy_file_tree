@@ -26,7 +26,9 @@ void main() {
   });
 
   tearDown(() async {
-    if (await temp.exists()) await temp.delete(recursive: true);
+    if (await temp.exists()) {
+      await temp.delete(recursive: true);
+    }
   });
 
   test('lists a folder with kinds, sizes and hidden names', () async {

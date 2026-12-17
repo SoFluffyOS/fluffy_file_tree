@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import 'controller.dart';
-
 /// What sits in the slot at the start of each row.
 enum FileTreeLeading {
   /// One slot: folders show an open or closed folder icon and files their
@@ -17,96 +15,171 @@ enum FileTreeLeading {
   chevronAndIcon,
 }
 
-/// Builds the icon for a row. [open] is true for an open folder.
-typedef FileTreeIconBuilder =
-    Widget Function(BuildContext context, FileTreeNode node, bool open);
-
-/// How a [FileTreeView] looks. Every value has a default that works on
-/// light and dark backgrounds; [FileTreeThemeData.fallback] picks them.
+/// How a [FileTreeView] looks.
+///
+/// `const FileTreeThemeData()` is a light theme for a mouse;
+/// [FileTreeThemeData.dark] is its dark twin, and [FileTreeThemeData.of]
+/// picks one for a context. Change any value with [copyWith].
 @immutable
 class FileTreeThemeData {
-  /// Creates a theme. Null values fall back to [FileTreeThemeData.fallback].
+  /// Creates a theme. The defaults are a light theme for a mouse.
   const FileTreeThemeData({
-    this.rowHeight,
+    this.rowHeight = 24,
     this.indent = 16,
-    this.padding = const EdgeInsets.symmetric(horizontal: 6),
+    this.padding = 6,
     this.iconSize = 16,
     this.gap = 6,
-    this.textStyle,
-    this.matchStyle,
-    this.foreground,
-    this.muted,
-    this.hover,
-    this.selection,
-    this.selectionInactive,
-    this.focus,
-    this.guide,
-    this.dropTarget,
-    this.background,
-    this.folderColor,
-    this.fileColor,
+    this.leading = FileTreeLeading.icon,
+    this.textStyle = const TextStyle(fontSize: 13),
+    this.matchStyle = const TextStyle(
+      fontWeight: FontWeight.w700,
+      color: Color(0xff2563eb),
+    ),
+    this.foreground = const Color(0xff1f1f1f),
+    this.muted = const Color(0x8c1f1f1f),
+    this.hover = const Color(0x0f1f1f1f),
+    this.selection = const Color(0x2e2563eb),
+    this.selectionInactive = const Color(0x1a1f1f1f),
+    this.focus = const Color(0xff2563eb),
+    this.guide = const Color(0x241f1f1f),
+    this.dropTarget = const Color(0x382563eb),
+    this.error = const Color(0xffd92d20),
+    this.background = const Color(0xffffffff),
+    this.folderColor = const Color(0xffd99a26),
+    this.fileColor = const Color(0xb31f1f1f),
     this.radius = const BorderRadius.all(Radius.circular(4)),
     this.highlightInset = 4,
-    this.leading = FileTreeLeading.icon,
-    this.iconBuilder,
     this.showGuides = true,
     this.stickyFolders = 5,
   });
 
-  /// The height of every row. Defaults to 24 with a mouse and 40 on phones
-  /// and tablets.
-  final double? rowHeight;
+  /// A dark theme for a mouse.
+  const FileTreeThemeData.dark({
+    this.rowHeight = 24,
+    this.indent = 16,
+    this.padding = 6,
+    this.iconSize = 16,
+    this.gap = 6,
+    this.leading = FileTreeLeading.icon,
+    this.textStyle = const TextStyle(fontSize: 13),
+    this.matchStyle = const TextStyle(
+      fontWeight: FontWeight.w700,
+      color: Color(0xff6ea2ff),
+    ),
+    this.foreground = const Color(0xffe6e6e6),
+    this.muted = const Color(0x8ce6e6e6),
+    this.hover = const Color(0x12e6e6e6),
+    this.selection = const Color(0x594c8dff),
+    this.selectionInactive = const Color(0x1fe6e6e6),
+    this.focus = const Color(0xff4c8dff),
+    this.guide = const Color(0x29e6e6e6),
+    this.dropTarget = const Color(0x474c8dff),
+    this.error = const Color(0xffff6b5e),
+    this.background = const Color(0xff1f1f22),
+    this.folderColor = const Color(0xffe8b04b),
+    this.fileColor = const Color(0xb3e6e6e6),
+    this.radius = const BorderRadius.all(Radius.circular(4)),
+    this.highlightInset = 4,
+    this.showGuides = true,
+    this.stickyFolders = 5,
+  });
+
+  /// The theme for [context]: light or dark from its brightness, taller
+  /// rows on phones and tablets, and names in its default text style.
+  factory FileTreeThemeData.of(BuildContext context) {
+    final dark =
+        MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
+    final touch = switch (defaultTargetPlatform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => true,
+      _ => false,
+    };
+    final base = switch (dark) {
+      true => const FileTreeThemeData.dark(),
+      false => const FileTreeThemeData(),
+    };
+    final ambient = DefaultTextStyle.of(context).style;
+    final ink = ambient.color ?? base.foreground;
+
+    return base.copyWith(
+      rowHeight: switch (touch) {
+        true => 40,
+        false => 24,
+      },
+      textStyle: ambient.copyWith(
+        fontSize: switch (touch) {
+          true => 15,
+          false => 13,
+        },
+        color: ink,
+      ),
+      foreground: ink,
+      muted: ink.withValues(alpha: .55),
+      fileColor: ink.withValues(alpha: .7),
+    );
+  }
+
+  /// The height of every row, before text scaling adds to it.
+  final double rowHeight;
 
   /// How far each level is indented.
   final double indent;
 
   /// Space at the start and end of every row.
-  final EdgeInsets padding;
+  final double padding;
 
-  /// The size of row icons and the folder chevron.
+  /// The size of row icons and chevrons.
   final double iconSize;
 
-  /// Space between the icon and the name.
+  /// Space between the leading slot and the name.
   final double gap;
 
-  /// The style of names. Defaults to the ambient [DefaultTextStyle].
-  final TextStyle? textStyle;
+  /// What sits in the slot at the start of each row.
+  final FileTreeLeading leading;
+
+  /// The style of names.
+  final TextStyle textStyle;
 
   /// The style added to the part of a name that matches the filter.
-  final TextStyle? matchStyle;
+  final TextStyle matchStyle;
 
-  /// The color of names and icons.
-  final Color? foreground;
+  /// The color of names.
+  final Color foreground;
 
   /// The color of hidden entries, chevrons and messages.
-  final Color? muted;
+  final Color muted;
 
   /// The background of the row under the pointer.
-  final Color? hover;
+  final Color hover;
 
   /// The background of selected rows while the tree has focus.
-  final Color? selection;
+  final Color selection;
 
   /// The background of selected rows while the tree does not have focus.
-  final Color? selectionInactive;
+  final Color selectionInactive;
 
-  /// The outline of the focused row while the tree has focus.
-  final Color? focus;
+  /// The outline of the focused row, and the name field's cursor.
+  final Color focus;
 
   /// The color of indent guides.
-  final Color? guide;
+  final Color guide;
 
   /// The background of a folder that accepts the items being dragged.
-  final Color? dropTarget;
+  final Color dropTarget;
+
+  /// The color of problems: a folder that could not open, a name that
+  /// cannot be used.
+  final Color error;
 
   /// The opaque background behind pinned folders and the drag label.
-  final Color? background;
+  final Color background;
 
   /// The color of the default folder icon.
-  final Color? folderColor;
+  final Color folderColor;
 
   /// The color of the default file icon.
-  final Color? fileColor;
+  final Color fileColor;
 
   /// The corners of row backgrounds.
   final BorderRadius radius;
@@ -115,12 +188,6 @@ class FileTreeThemeData {
   /// show. Selected rows next to each other join into one shape.
   final double highlightInset;
 
-  /// What sits in the slot at the start of each row.
-  final FileTreeLeading leading;
-
-  /// Replaces the default painted icons.
-  final FileTreeIconBuilder? iconBuilder;
-
   /// Whether to draw a line at each level inside open folders.
   final bool showGuides;
 
@@ -128,65 +195,68 @@ class FileTreeThemeData {
   /// through their contents. 0 turns sticky folders off.
   final int stickyFolders;
 
-  /// The defaults for [context]: its text style and brightness.
-  static FileTreeThemeData fallback(BuildContext context) {
-    final dark =
-        MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
-    final text = DefaultTextStyle.of(context).style;
-    final ink =
-        text.color ??
-        (dark ? const Color(0xffe6e6e6) : const Color(0xff1f1f1f));
-    final accent = dark ? const Color(0xff4c8dff) : const Color(0xff2563eb);
-    final touch = switch (defaultTargetPlatform) {
-      TargetPlatform.android ||
-      TargetPlatform.iOS ||
-      TargetPlatform.fuchsia => true,
-      _ => false,
-    };
-    return FileTreeThemeData(
-      rowHeight: touch ? 40 : 24,
-      textStyle: text.copyWith(fontSize: touch ? 15 : 13, color: ink),
-      matchStyle: TextStyle(fontWeight: FontWeight.w700, color: accent),
-      foreground: ink,
-      muted: ink.withValues(alpha: .55),
-      hover: ink.withValues(alpha: .06),
-      selection: accent.withValues(alpha: dark ? .35 : .18),
-      selectionInactive: ink.withValues(alpha: .10),
-      focus: accent,
-      guide: ink.withValues(alpha: .14),
-      dropTarget: accent.withValues(alpha: .22),
-      background: dark ? const Color(0xff1f1f22) : const Color(0xffffffff),
-      folderColor: dark ? const Color(0xffe8b04b) : const Color(0xffd99a26),
-      fileColor: ink.withValues(alpha: .7),
-    );
-  }
+  /// Where the leading slot of a row at [depth] starts, from the row's
+  /// start edge. A click on the first [iconSize] of it opens or closes the
+  /// row.
+  double slotStart(int depth) => padding + depth * indent;
 
-  /// This theme with null values taken from [other].
-  FileTreeThemeData merge(FileTreeThemeData other) => FileTreeThemeData(
-    rowHeight: rowHeight ?? other.rowHeight,
-    indent: indent,
-    padding: padding,
-    iconSize: iconSize,
-    gap: gap,
-    textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
-    matchStyle: other.matchStyle?.merge(matchStyle) ?? matchStyle,
-    foreground: foreground ?? other.foreground,
-    muted: muted ?? other.muted,
-    hover: hover ?? other.hover,
-    selection: selection ?? other.selection,
-    selectionInactive: selectionInactive ?? other.selectionInactive,
-    focus: focus ?? other.focus,
-    guide: guide ?? other.guide,
-    dropTarget: dropTarget ?? other.dropTarget,
-    background: background ?? other.background,
-    folderColor: folderColor ?? other.folderColor,
-    fileColor: fileColor ?? other.fileColor,
-    radius: radius,
-    highlightInset: highlightInset,
-    leading: leading,
-    iconBuilder: iconBuilder ?? other.iconBuilder,
-    showGuides: showGuides,
-    stickyFolders: stickyFolders,
+  /// The width of a row's leading slots.
+  double get slotWidth => switch (leading) {
+    FileTreeLeading.chevronAndIcon => iconSize * 2 + gap / 2,
+    _ => iconSize,
+  };
+
+  /// A copy with the given values replaced.
+  FileTreeThemeData copyWith({
+    double? rowHeight,
+    double? indent,
+    double? padding,
+    double? iconSize,
+    double? gap,
+    FileTreeLeading? leading,
+    TextStyle? textStyle,
+    TextStyle? matchStyle,
+    Color? foreground,
+    Color? muted,
+    Color? hover,
+    Color? selection,
+    Color? selectionInactive,
+    Color? focus,
+    Color? guide,
+    Color? dropTarget,
+    Color? error,
+    Color? background,
+    Color? folderColor,
+    Color? fileColor,
+    BorderRadius? radius,
+    double? highlightInset,
+    bool? showGuides,
+    int? stickyFolders,
+  }) => FileTreeThemeData(
+    rowHeight: rowHeight ?? this.rowHeight,
+    indent: indent ?? this.indent,
+    padding: padding ?? this.padding,
+    iconSize: iconSize ?? this.iconSize,
+    gap: gap ?? this.gap,
+    leading: leading ?? this.leading,
+    textStyle: textStyle ?? this.textStyle,
+    matchStyle: matchStyle ?? this.matchStyle,
+    foreground: foreground ?? this.foreground,
+    muted: muted ?? this.muted,
+    hover: hover ?? this.hover,
+    selection: selection ?? this.selection,
+    selectionInactive: selectionInactive ?? this.selectionInactive,
+    focus: focus ?? this.focus,
+    guide: guide ?? this.guide,
+    dropTarget: dropTarget ?? this.dropTarget,
+    error: error ?? this.error,
+    background: background ?? this.background,
+    folderColor: folderColor ?? this.folderColor,
+    fileColor: fileColor ?? this.fileColor,
+    radius: radius ?? this.radius,
+    highlightInset: highlightInset ?? this.highlightInset,
+    showGuides: showGuides ?? this.showGuides,
+    stickyFolders: stickyFolders ?? this.stickyFolders,
   );
 
   @override
@@ -197,6 +267,7 @@ class FileTreeThemeData {
       other.padding == padding &&
       other.iconSize == iconSize &&
       other.gap == gap &&
+      other.leading == leading &&
       other.textStyle == textStyle &&
       other.matchStyle == matchStyle &&
       other.foreground == foreground &&
@@ -207,13 +278,12 @@ class FileTreeThemeData {
       other.focus == focus &&
       other.guide == guide &&
       other.dropTarget == dropTarget &&
+      other.error == error &&
       other.background == background &&
       other.folderColor == folderColor &&
       other.fileColor == fileColor &&
       other.radius == radius &&
       other.highlightInset == highlightInset &&
-      other.leading == leading &&
-      other.iconBuilder == iconBuilder &&
       other.showGuides == showGuides &&
       other.stickyFolders == stickyFolders;
 
@@ -224,6 +294,7 @@ class FileTreeThemeData {
     padding,
     iconSize,
     gap,
+    leading,
     textStyle,
     matchStyle,
     foreground,
@@ -234,13 +305,12 @@ class FileTreeThemeData {
     focus,
     guide,
     dropTarget,
+    error,
     background,
     folderColor,
     fileColor,
     radius,
     highlightInset,
-    leading,
-    iconBuilder,
     showGuides,
     stickyFolders,
   ]);
@@ -254,11 +324,14 @@ class FileTreeTheme extends InheritedWidget {
   /// The theme for the trees below.
   final FileTreeThemeData data;
 
-  /// The nearest theme, completed with the defaults for [context].
+  /// The nearest theme, or [FileTreeThemeData.of] when there is none.
   static FileTreeThemeData of(BuildContext context) {
     final theme = context.dependOnInheritedWidgetOfExactType<FileTreeTheme>();
-    final fallback = FileTreeThemeData.fallback(context);
-    return theme == null ? fallback : theme.data.merge(fallback);
+    if (theme == null) {
+      return FileTreeThemeData.of(context);
+    }
+
+    return theme.data;
   }
 
   @override

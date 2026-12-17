@@ -14,7 +14,9 @@ class CountingSource extends MemoryTreeSource {
   @override
   Future<List<FileTreeEntry>> list(String folderId) async {
     listed.add(folderId);
-    if (hold case final gate?) await gate.future;
+    if (hold case final gate?) {
+      await gate.future;
+    }
     if (failNext case final error?) {
       failNext = null;
       throw error;
@@ -186,7 +188,7 @@ void main() {
 
   test('reveal opens the folders above an entry and selects it', () async {
     final revealed = <String>[];
-    tree.revealRequests.listen(revealed.add);
+    tree.revealRequests.listen((node) => revealed.add(node.id));
     expect(await tree.reveal('/src/app/main.dart'), isTrue);
     expect(names(tree), contains('    main.dart'));
     expect(tree.selection, {'/src/app/main.dart'});
@@ -297,4 +299,157 @@ void main() {
     expect(clock.elapsedMilliseconds, lessThan(200));
     expect(big.rows, hasLength(100100));
   });
+
+  group('naming', () {
+    test('a rename completes with the name typed', () async {
+      await tree.ready;
+      final names = tree.startRename('/b.txt');
+      expect(tree.edit?.node.id, '/b.txt');
+      expect(tree.edit?.isNew, isFalse);
+      expect(tree.selection, {'/b.txt'});
+      expect(tree.commitEdit('  c.txt '), isNull);
+      expect(await names, 'c.txt');
+      expect(tree.edit, isNull);
+    });
+
+    test('a check refuses names and keeps editing', () async {
+      await tree.ready;
+      final names = tree.startRename(
+        '/b.txt',
+        check: (name) => switch (name) {
+          'README.md' => 'Taken',
+          _ => null,
+        },
+      );
+      expect(tree.edit?.check('README.md'), 'Taken');
+      expect(tree.commitEdit('README.md'), 'Taken');
+      expect(tree.edit, isNotNull);
+      expect(tree.commitEdit('ok.txt'), isNull);
+      expect(await names, 'ok.txt');
+    });
+
+    test('empty, unchanged, cancelled and replaced edits give null', () async {
+      await tree.ready;
+      final empty = tree.startRename('/b.txt');
+      tree.commitEdit('   ');
+      expect(await empty, isNull);
+
+      final unchanged = tree.startRename('/b.txt');
+      tree.commitEdit('b.txt');
+      expect(await unchanged, isNull);
+
+      final cancelled = tree.startRename('/b.txt');
+      tree.cancelEdit();
+      expect(await cancelled, isNull);
+
+      final replaced = tree.startRename('/b.txt');
+      final next = tree.startRename('/README.md');
+      expect(await replaced, isNull);
+      expect(tree.edit?.node.id, '/README.md');
+      tree.cancelEdit();
+      expect(await next, isNull);
+    });
+
+    test('creating shows a draft row in the opened folder', () async {
+      await tree.ready;
+      final file = tree.startCreate('/src', isFolder: false);
+      await pumpEventQueue();
+      expect(tree.nodeOf('/src')!.isExpanded, isTrue);
+      // New files go first among files, new folders first of all.
+      expect(names(tree), [
+        'docs',
+        'src',
+        '  app',
+        '  ',
+        '  util 2.dart',
+        '  util 10.dart',
+        'b.txt',
+        'README.md',
+      ]);
+      final draft = tree.rows[3];
+      expect(draft.isDraft, isTrue);
+      expect(tree.nodeOf(draft.id), isNull);
+      tree.selectAll();
+      expect(tree.selection, isNot(contains(draft.id)));
+      expect(tree.commitEdit('new.dart'), isNull);
+      expect(await file, 'new.dart');
+      expect(tree.rows.where((row) => row.isDraft), isEmpty);
+
+      final folder = tree.startCreate('/', isFolder: true);
+      await pumpEventQueue();
+      expect(tree.rows.first.isDraft, isTrue);
+      tree.cancelEdit();
+      expect(await folder, isNull);
+      expect(tree.rows.first.id, '/docs');
+    });
+
+    test('closing the folder of a draft cancels it', () async {
+      await tree.ready;
+      final created = tree.startCreate('/src', isFolder: true);
+      await pumpEventQueue();
+      tree.collapse(tree.nodeOf('/src')!);
+      expect(await created, isNull);
+      expect(tree.rows.where((row) => row.isDraft), isEmpty);
+    });
+
+    test('a draft survives filtering and reloads', () async {
+      await tree.ready;
+      final created = tree.startCreate('/src', isFolder: false);
+      await pumpEventQueue();
+      await tree.refresh('/src');
+      expect(tree.rows.where((row) => row.isDraft), hasLength(1));
+      tree.showHidden = true;
+      expect(tree.rows.where((row) => row.isDraft), hasLength(1));
+      tree.cancelEdit();
+      expect(await created, isNull);
+    });
+  });
+
+  test('files with nested files open like folders', () async {
+    final nesting = _NestingSource();
+    final nested = FileTreeController(
+      source: nesting,
+      rootId: '/',
+      watch: false,
+    );
+    addTearDown(nested.dispose);
+    await nested.ready;
+    expect(names(nested), ['lib', 'main.dart']);
+    final main = nested.nodeOf('/main.dart')!;
+    expect(main.isFolder, isFalse);
+    expect(main.isExpandable, isTrue);
+    await nested.expand(main);
+    expect(names(nested), ['lib', 'main.dart', '  main.g.dart']);
+    expect(nesting.listed, ['/', '/main.dart']);
+    expect(nested.expandedIds, {'/main.dart'});
+  });
+}
+
+/// Nests `main.g.dart` under `main.dart`, as an editor's file nesting does.
+class _NestingSource extends FileTreeSource {
+  final listed = <String>[];
+
+  @override
+  Future<List<FileTreeEntry>> list(String folderId) async {
+    listed.add(folderId);
+    return switch (folderId) {
+      '/' => const [
+        FileTreeEntry(id: '/lib', name: 'lib', isFolder: true),
+        FileTreeEntry(
+          id: '/main.dart',
+          name: 'main.dart',
+          isFolder: false,
+          isExpandable: true,
+        ),
+      ],
+      '/main.dart' => const [
+        FileTreeEntry(id: '/main.g.dart', name: 'main.g.dart', isFolder: false),
+      ],
+      _ => const [],
+    };
+  }
+
+  @override
+  Future<FileTreeEntry> stat(String id) async =>
+      FileTreeEntry(id: id, name: id, isFolder: true);
 }

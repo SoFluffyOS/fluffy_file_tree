@@ -34,7 +34,9 @@ void main() {
   });
 
   tearDown(() {
-    if (made) tree.dispose();
+    if (made) {
+      tree.dispose();
+    }
   });
 
   Future<void> mount(
@@ -47,10 +49,13 @@ void main() {
     WidgetBuilder? empty,
     String rootId = '/',
     int maxLoaded = 50000,
+    FileTreeRowBuilder? rowBuilder,
   }) async {
     // Made inside the test: a controller made in setUp loads outside the
     // test's fake clock, and awaiting it there stalls pumpAndSettle.
-    if (made) tree.dispose();
+    if (made) {
+      tree.dispose();
+    }
     made = true;
     tree = FileTreeController(
       source: source,
@@ -64,6 +69,7 @@ void main() {
     Widget view = FileTreeView(
       controller: tree,
       autofocus: true,
+      rowBuilder: rowBuilder,
       openOnSingleClick: singleClick,
       emptyBuilder: empty,
       onOpen: (entry) => log.opened.add(entry.id),
@@ -73,7 +79,9 @@ void main() {
         '${[for (final e in entries) e.id].join(',')} -> ${folder.id}${copy ? ' copy' : ''}',
       ),
     );
-    if (theme != null) view = FileTreeTheme(data: theme, child: view);
+    if (theme != null) {
+      view = FileTreeTheme(data: theme, child: view);
+    }
     await t.pumpWidget(
       MediaQuery(
         data: MediaQueryData(
@@ -112,9 +120,13 @@ void main() {
     LogicalKeyboardKey key, {
     LogicalKeyboardKey? hold,
   }) async {
-    if (hold != null) await t.sendKeyDownEvent(hold);
+    if (hold != null) {
+      await t.sendKeyDownEvent(hold);
+    }
     await t.sendKeyEvent(key);
-    if (hold != null) await t.sendKeyUpEvent(hold);
+    if (hold != null) {
+      await t.sendKeyUpEvent(hold);
+    }
     await t.pumpAndSettle();
   }
 
@@ -411,5 +423,125 @@ void main() {
     expect(await tree.reveal('/dir 59/inner/deep.txt'), isTrue);
     await t.pumpAndSettle();
     expect(row('/dir 59/inner/deep.txt').hitTestable(), findsOneWidget);
+  });
+
+  Rect textOf(WidgetTester t, String name) => t.getRect(find.text(name));
+
+  for (final leading in FileTreeLeading.values) {
+    testWidgets('names line up with $leading', (t) async {
+      await mount(t, theme: FileTreeThemeData(leading: leading));
+      await tree.expand(tree.nodeOf('/src')!);
+      await t.pumpAndSettle();
+      expect(textOf(t, 'docs').left, textOf(t, 'README.md').left);
+      expect(textOf(t, 'app').left, textOf(t, 'util.dart').left);
+      expect(textOf(t, 'app').left, greaterThan(textOf(t, 'docs').left));
+      final chevrons = find.byType(ChevronIcon).evaluate().length;
+      final folderIcons = find.byType(FolderIcon).evaluate().length;
+      switch (leading) {
+        case FileTreeLeading.icon:
+          expect(chevrons, 0);
+          expect(folderIcons, 3);
+        case FileTreeLeading.chevron:
+          expect(chevrons, 3);
+          expect(folderIcons, 0);
+        case FileTreeLeading.chevronAndIcon:
+          expect(chevrons, 3);
+          expect(folderIcons, 3);
+      }
+    });
+  }
+
+  testWidgets('custom rows get the row state and keep the input', (t) async {
+    final seen = <String, FileTreeRowDetails>{};
+    await mount(
+      t,
+      rowBuilder: (context, details) {
+        seen[details.node.id] = details;
+        if (details.node.isFolder) {
+          return FileTreeRowContent(
+            details,
+            nameStyle: const TextStyle(fontStyle: FontStyle.italic),
+            trailing: const Text('badge'),
+          );
+        }
+        return Text('custom ${details.node.name}');
+      },
+    );
+    expect(find.text('custom README.md'), findsOneWidget);
+    expect(find.text('badge'), findsNWidgets(2));
+    await click(t, '/README.md');
+    expect(tree.selection, {'/README.md'});
+    expect(seen['/README.md']?.isSelected, isTrue);
+    expect(seen['/README.md']?.isFocused, isTrue);
+    expect(seen['/README.md']?.isTreeFocused, isTrue);
+    await click(t, '/README.md', twice: true);
+    expect(log.opened, ['/README.md']);
+    expect(seen['/docs']?.slotStart, 6);
+    expect(seen['/docs']?.nameStart, 6 + 16 + 6);
+  });
+
+  testWidgets('renaming in the row: type, check, commit, cancel', (t) async {
+    await mount(t);
+    final renamed = tree.startRename(
+      '/b.txt',
+      check: (name) => switch (name) {
+        'README.md' => 'That name is taken',
+        _ => null,
+      },
+    );
+    await t.pumpAndSettle();
+    final field = find.byType(EditableText);
+    expect(field, findsOneWidget);
+    final editable = t.widget<EditableText>(field);
+    expect(editable.controller.text, 'b.txt');
+    // The name without its extension starts selected.
+    expect(editable.controller.selection.end, 1);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await t.pumpAndSettle();
+    expect(tree.focusedId, '/b.txt');
+    expect(tree.edit, isNotNull);
+
+    // Letters go to the field, not to type-to-find.
+    await t.enterText(field, 'README.md');
+    await t.pumpAndSettle();
+    expect(find.text('That name is taken'), findsOneWidget);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(tree.edit, isNotNull);
+
+    await t.enterText(field, 'c.txt');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(await renamed, 'c.txt');
+    expect(find.byType(EditableText), findsNothing);
+    // Focus returns to the tree, so arrows move rows again.
+    await key(t, LogicalKeyboardKey.arrowUp);
+    expect(tree.focusedId, '/src');
+
+    final cancelled = tree.startRename('/docs');
+    await t.pumpAndSettle();
+    await key(t, LogicalKeyboardKey.escape);
+    expect(await cancelled, isNull);
+    expect(find.byType(EditableText), findsNothing);
+  });
+
+  testWidgets('creating shows a field in a new row', (t) async {
+    await mount(t);
+    final created = tree.startCreate('/docs', isFolder: false);
+    await t.pumpAndSettle();
+    final field = find.byType(EditableText);
+    expect(field, findsOneWidget);
+    expect(t.widget<EditableText>(field).controller.text, isEmpty);
+    // The draft row sits inside docs, after its folders.
+    final draftTop = t.getTopLeft(field).dy;
+    expect(draftTop, greaterThan(t.getTopLeft(row('/docs')).dy));
+    expect(draftTop, lessThan(t.getTopLeft(row('/docs/guide.md')).dy));
+
+    await t.enterText(field, 'notes.md');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(await created, 'notes.md');
+    expect(tree.rows.where((node) => node.isDraft), isEmpty);
   });
 }

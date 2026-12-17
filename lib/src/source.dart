@@ -80,9 +80,13 @@ class MemoryTreeSource extends FileTreeSource {
       folder.endsWith('/') ? '$folder$name' : '$folder/$name';
 
   List<String> _parts(String id) {
-    if (id == rootId) return const [];
+    if (id == rootId) {
+      return const [];
+    }
     final prefix = rootId.endsWith('/') ? rootId : '$rootId/';
-    if (!id.startsWith(prefix)) throw StateError('Not in this tree: $id');
+    if (!id.startsWith(prefix)) {
+      throw StateError('Not in this tree: $id');
+    }
     return id.substring(prefix.length).split('/');
   }
 
@@ -107,7 +111,9 @@ class MemoryTreeSource extends FileTreeSource {
 
   @override
   Future<List<FileTreeEntry>> list(String folderId) async {
-    if (latency > Duration.zero) await Future<void>.delayed(latency);
+    if (latency > Duration.zero) {
+      await Future<void>.delayed(latency);
+    }
     final folder = _at(folderId);
     if (folder is! Map<String, Object?>) {
       throw StateError('Not a folder: $folderId');
@@ -127,9 +133,13 @@ class MemoryTreeSource extends FileTreeSource {
 
   @override
   String? parentOf(String id) {
-    if (id == rootId) return null;
+    if (id == rootId) {
+      return null;
+    }
     final slash = id.lastIndexOf('/');
-    if (slash < 0) return null;
+    if (slash < 0) {
+      return null;
+    }
     final parent = id.substring(0, slash);
     return parent.isEmpty || parent.length < rootId.length ? rootId : parent;
   }
@@ -169,7 +179,11 @@ class MemoryTreeSource extends FileTreeSource {
     var folder = _tree;
     var folderId = rootId;
     for (final part in parts.take(parts.length - 1)) {
-      folder = folder[part]! as Map<String, Object?>;
+      final next = folder[part];
+      if (next is! Map<String, Object?>) {
+        throw StateError('Not a folder: $part');
+      }
+      folder = next;
       folderId = _join(folderId, part);
     }
     folder.remove(parts.last);
