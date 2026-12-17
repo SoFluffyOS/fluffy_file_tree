@@ -1,46 +1,109 @@
-# fluffy_file_tree
+<h1 align="center">fluffy_file_tree</h1>
 
-A fast file and folder tree for Flutter. It loads folders when they open,
-draws only the rows on screen, and stays quick with 100,000 rows open. It
-works with a mouse, keyboard, touch and screen readers.
+<p align="center">
+  <b>A fast file tree for Flutter. 100,000 rows, any storage, your own look.</b>
+</p>
 
-<img src="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/tree.webp" alt="A file tree with open folders, indent guides and three selected files" width="460">
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Flutter-3.38%2B-02569B?logo=flutter" alt="Flutter 3.38 or later">
+  <img src="https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20macOS%20%7C%20Web%20%7C%20Windows-informational" alt="Platforms: Android, iOS, Linux, macOS, Web, Windows">
+  <a href="https://github.com/sponsors/simonpham"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2" alt="Sponsor"></a>
+</p>
 
-- **Lazy and virtualized.** Folders list their contents the first time they
-  open. Rows have a fixed height, and only the visible ones are built.
-- **Live.** Open folders follow changes on disk. Bursts of changes are
-  batched into one reload, and reloads never pile up.
-- **State that survives.** Reloading keeps open folders, the selection and
-  the focused row. Save `expandedIds` and pass them to `expandAll` to
-  restore the tree later.
-- **Desktop input.** Click, Ctrl/Cmd-click and Shift-click selection,
-  double-click to open, right-click menus, full keyboard navigation and
-  type-to-find.
-- **Touch input.** Tap to open, long-press to select several rows, and rows
-  sized for fingers on phones.
-- **Drag and drop.** Drag a selection onto a folder; closed folders open
-  when you hover over them, and the list scrolls near its edges.
-- **Sticky folders.** Open folders stay pinned at the top while you scroll
-  through their contents.
-- **Filter.** Filter the loaded rows by name and highlight the matches.
-- **Renaming and creating in place.** A name field opens in the row;
-  `await tree.startRename(id)` gives you the name typed.
-- **Your own look.** Keep the default row with your own icons and badges,
-  or build every row yourself. Selection, keyboard, drag and drop and
-  screen reader support stay the same. The controller has no widgets at
-  all, so you can also build a whole view of your own on it.
-- **Any storage.** Implement `FileTreeSource` for a disk, an archive, a
-  server or an in-memory model. A local disk source and a memory source
-  come with the package. Files can hold nested files, such as generated
-  files under their source.
-- **No Material or Cupertino.** It depends only on the widgets library, so
-  it fits any design system. Every color and size is themable.
+Hi folks 👋
 
-## Getting started
+Your app shows files: an editor, a file manager, a sync tool, a server browser. Drawing nested rows is the easy part. Then come the hard parts: loading folders only when they open, staying smooth with a huge project open, Shift-click and Ctrl-click, keyboard and touch, drag and drop, renaming in place, and following changes on disk.
+
+**fluffy_file_tree** does all of that, so you only decide where the files come from and how the rows look.
+
+- ⚡ **Fast.** Folders load when they open, only visible rows are built, and opening a folder in a 100,000-row tree takes under a millisecond.
+- 🎨 **Your own look.** Restyle the default row, or draw every row yourself and keep all the input handling. No Material or Cupertino needed.
+- 🗂️ **Any storage.** The local disk comes built in. A server, an archive or a database is one small class away.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/tree-dark.webp">
+    <img src="doc/screenshots/tree.webp" alt="A file tree with open folders, indent guides, file sizes and three selected files" width="460">
+  </picture>
+</p>
+
+## ✨ What you get
+
+### 🌲 Big trees, fast
+
+- Folders list their contents the first time they open, never before.
+- Rows have a fixed height and only the ones on screen are built, so 100,000 open rows scroll smoothly.
+- Opening or closing a folder splices its rows in place instead of rebuilding the list.
+- Memory stays bounded: the contents of big closed folders are dropped and load again when opened.
+
+### 🔄 Live and lasting
+
+- Open folders follow changes on disk. Bursts of changes become one reload.
+- Reloads keep open folders, the selection and the focused row.
+- Save `expandedIds` and pass them to `expandAll` to restore the tree next time.
+
+### 🖱️ Mouse and keyboard
+
+- Click, Ctrl/Cmd-click and Shift-click to select. Double-click to open.
+- Right-click menus, arrow keys, Page Up and Down, and type-to-find.
+- Right-to-left layouts swap Left and Right.
+
+### 👆 Touch
+
+- Tap to open. Long-press to start selecting several rows.
+- Taller rows on phones and tablets, sized for fingers.
+
+### 📦 Drag and drop
+
+- Drag the selection onto a folder, and `onDrop` tells you to move it, or to copy it when Ctrl (Option on macOS) is held.
+- Closed folders open when you hover over them, and the list scrolls near its edges.
+
+### ✏️ Rename and create in place
+
+- A name field opens right in the row, with the name, but not the extension, selected.
+- Refuse a name with a reason: the field stays open and says why.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/rename-dark.webp">
+    <img src="doc/screenshots/rename.webp" alt="Renaming a file in its row, refused with the message Already in this folder" width="460">
+  </picture>
+</p>
+
+### 🔍 Filter and sticky folders
+
+- Filter the loaded rows by name. Matches show with the folders above them, highlighted.
+- Open folders stay pinned at the top while you scroll through what's inside.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/filter-dark.webp">
+    <img src="doc/screenshots/filter.webp" alt="The tree filtered by st, with the matching letters highlighted" width="460">
+  </picture>
+</p>
+
+### ♿ Screen readers
+
+- Every row has a label, its selected and expanded state, and expand and collapse actions.
+
+## 🚀 Getting started
 
 ```sh
 flutter pub add fluffy_file_tree
 ```
+
+Or straight from git, for example as a submodule or in `pubspec.yaml`:
+
+```yaml
+dependencies:
+  fluffy_file_tree:
+    git:
+      url: https://github.com/SoFluffyOS/fluffy_file_tree.git
+      ref: main
+```
+
+Then show a folder:
 
 ```dart
 import 'package:fluffy_file_tree/fluffy_file_tree.dart';
@@ -70,7 +133,7 @@ class _ProjectTreeState extends State<ProjectTree> {
   @override
   Widget build(BuildContext context) => FileTreeView(
     controller: tree,
-    onOpen: (entry) => print('Open ${entry.id}'),
+    onOpen: (entry) => openFile(entry.id),
     onContextMenu: (entries, position) => showMyMenu(entries, position),
     onDrop: (entries, folder, {required copy}) =>
         copy ? copyInto(entries, folder) : moveInto(entries, folder),
@@ -78,42 +141,123 @@ class _ProjectTreeState extends State<ProjectTree> {
 }
 ```
 
-`package:fluffy_file_tree/io.dart` uses `dart:io`, so it is not available
-on the web. Everything else is. See [example/](example/) for a complete
-app.
+`package:fluffy_file_tree/io.dart` uses `dart:io`, so it isn't available on the web. Everything else is. The [example](example/) is a complete app: run it with a folder, and with `--dark` or `--light` to pick a theme.
 
-## The controller
+## 🎛️ The controller
 
-`FileTreeController` holds the tree's state, and the view shows it. You can
-drive it from your own code too:
+`FileTreeController` holds the tree's state and has no widgets. The view shows it, and your code can drive it too:
 
 ```dart
-await tree.ready;                       // The root has been listed.
+await tree.ready;                         // The root has been listed.
 await tree.reveal('/project/lib/a.dart'); // Open its folders and select it.
-tree.filter = 'test';                   // Filter the loaded rows.
-tree.showHidden = true;                 // Show dot files and hidden items.
+tree.filter = 'test';                     // Filter the loaded rows.
+tree.showHidden = true;                   // Show dot files and hidden items.
 tree.sort = (a, b) => compareNatural(b.name, a.name); // Z to A.
-tree.refresh('/project/lib');           // List a folder again.
+tree.refresh('/project/lib');             // List a folder again.
 
-final saved = tree.expandedIds;         // Save the open folders...
-await tree.expandAll(saved);            // ...and open them again later.
+final saved = tree.expandedIds;           // Save the open folders...
+await tree.expandAll(saved);              // ...and open them again later.
 
 tree.selection;        // Selected IDs.
 tree.selectedEntries;  // Selected entries, in row order.
 tree.rows;             // Visible rows, top to bottom.
 ```
 
-By default folders come first, then files, each in natural order
-("file 2" before "file 10"). A custom `sort` replaces that order entirely.
+Folders come first, then files, each in natural order ("file 2" before "file 10"). A custom `sort` replaces that order.
 
-The filter only searches folders that have been loaded. Folders you never
-opened are not listed just to filter them.
+The filter searches only folders that have been loaded. Folders you never opened aren't listed just to filter them.
 
-The controller keeps at most `maxLoadedNodes` entries in memory (50,000 by
-default). When there are more, it forgets the contents of the largest
-closed folders that hold no selection; they load again when opened.
+The controller keeps at most `maxLoadedNodes` entries in memory (50,000 by default). Past that, it forgets the contents of the largest closed folders that hold no selection, and they load again when opened.
 
-## Your own source
+## 🎨 Your own look
+
+Each row is built from a `FileTreeRowDetails`: the node, the theme, and whether the row is selected, focused, hovered, a drop target, pinned or being renamed. Pass a `rowBuilder` to use it.
+
+Keep the default row and change parts of it:
+
+```dart
+FileTreeView(
+  controller: tree,
+  rowBuilder: (context, row) => FileTreeRowContent(
+    row,
+    icon: MyFileIcon(row.node.entry),
+    nameStyle: TextStyle(color: gitColor(row.node.id)),
+    trailing: GitBadge(row.node.id),
+  ),
+)
+```
+
+Or draw the whole row. `row.slotStart` and `row.nameStart` give the indent, and a click on the leading slot (`theme.iconSize` wide at `row.slotStart`) opens and closes the row:
+
+```dart
+rowBuilder: (context, row) => Container(
+  color: row.isSelected ? Colors.blue.shade100 : null,
+  padding: EdgeInsetsDirectional.only(start: row.slotStart),
+  child: Row(children: [
+    Icon(row.node.isFolder ? Icons.folder : Icons.description, size: 16),
+    const SizedBox(width: 6),
+    Text(row.node.name),
+  ]),
+)
+```
+
+The view wraps every row in the same input handling, drag and drop and semantics, so a custom row needs no gesture code. For a view entirely your own, use the controller: `rows`, `expand`, `select`, `startRename` and the rest work without `FileTreeView`.
+
+### Theme
+
+Wrap the tree in a `FileTreeTheme`. `FileTreeThemeData.of(context)` is the default for the context: light or dark, taller rows on touch screens, and the ambient text style. Change what you need with `copyWith`:
+
+```dart
+FileTreeTheme(
+  data: FileTreeThemeData.of(context).copyWith(
+    rowHeight: 28,
+    indent: 12,
+    leading: FileTreeLeading.chevron,
+    folderColor: Color(0xFF8B5CF6),
+    stickyFolders: 3,
+  ),
+  child: FileTreeView(controller: tree),
+)
+```
+
+`leading` sets what each row starts with:
+
+| `leading` | Folders | Files |
+| --- | --- | --- |
+| `icon` (default) | Folder icon | File icon |
+| `chevron` | Chevron | File icon |
+| `chevronAndIcon` | Chevron and folder icon | Empty slot and file icon |
+
+The first two use one slot, so every name lines up.
+
+## ✏️ Renaming and creating
+
+The tree shows a name field in the row and tells you what was typed. It renames and creates nothing itself:
+
+```dart
+final name = await tree.startRename(
+  entry.id,
+  check: (name) => siblings.contains(name) ? 'Already in this folder' : null,
+);
+if (name != null) {
+  await File(entry.id).rename(p.join(p.dirname(entry.id), name));
+}
+
+final folderName = await tree.startCreate(folderId, isFolder: true);
+if (folderName != null) {
+  await Directory(p.join(folderId, folderName)).create();
+}
+```
+
+- `startCreate` opens the folder and adds an empty row in it.
+- Enter commits, Escape cancels, and clicking away commits a usable name.
+- A name that `check` refuses shows its reason and keeps the field open.
+- An empty or unchanged name gives `null`.
+- Once the files change, the source's watch shows the result, or call `tree.refresh(folderId)`.
+
+Bind these to your own keys and menus, for example F2 with `CallbackShortcuts` around the view. Keys the tree doesn't use pass up to its ancestors.
+
+## 🗂️ Your own source
 
 ```dart
 class ServerSource extends FileTreeSource {
@@ -145,19 +289,12 @@ class ServerSource extends FileTreeSource {
 }
 ```
 
-Throw from `list` to show an error for that folder. The tree shows
-"Couldn't open" in the folder's row, and opening the folder again tries
-again.
+- **Errors.** Throw from `list`, and the folder's row says "Couldn't open". Opening it again tries again.
+- **Nested files.** To nest files under a file, such as generated files under their source, give it `isExpandable: true`. The tree lists it like a folder, and `list` returns the nested files for its ID.
+- **Several roots.** For the folders of a workspace, use a hidden root whose `list` returns them.
+- **Tests and demos.** `MemoryTreeSource` builds a tree from nested maps.
 
-To nest files under another file, report that file with
-`isExpandable: true`. The tree then lists it like a folder, and `list`
-returns the nested files for its ID. Several roots, such as the folders of
-a workspace, work the same way: a hidden root whose `list` returns them.
-
-`MemoryTreeSource` builds a tree from nested maps, which is handy for tests
-and demos.
-
-## Keys
+## ⌨️ Keys
 
 | Key | Action |
 | --- | --- |
@@ -175,144 +312,47 @@ and demos.
 | Shift + F10, Menu key | Open the context menu |
 | Letters | Jump to the next row whose name starts with what you typed |
 
-Left and Right swap in right-to-left layouts.
+With a mouse, a double-click opens a file or opens or closes a folder. Set `openOnSingleClick` to open files with one click. Clicking a chevron only opens or closes its folder.
 
-## Mouse and touch
+With touch, a tap opens a file or opens or closes a folder. A long press starts selecting: taps then add or remove rows until nothing is selected.
 
-With a mouse, a click selects, Ctrl/Cmd-click adds or removes a row, and
-Shift-click selects a range. A double-click opens a file or opens or
-closes a folder; set `openOnSingleClick` to open files with one click.
-Clicking a chevron only opens or closes its folder.
+## ⚡ Performance
 
-With touch, a tap opens a file or opens or closes a folder. A long press
-starts selecting: taps then add or remove rows until nothing is selected.
-
-## Filtering
-
-<img src="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/filter.webp" alt="The tree filtered by st, with matching letters highlighted" width="460">
-
-Matching rows show with the folders above them, and the matching part of
-each name is highlighted.
-
-## Your own look
-
-Each row is built from a `FileTreeRowDetails`: the node, its theme and
-height, and whether it is selected, focused, hovered, a drop target,
-pinned or being renamed. Pass a `rowBuilder` to use it.
-
-Keep the default row and change parts of it:
-
-```dart
-FileTreeView(
-  controller: tree,
-  rowBuilder: (context, row) => FileTreeRowContent(
-    row,
-    icon: MyFileIcon(row.node.entry),
-    nameStyle: TextStyle(color: gitColor(row.node.id)),
-    trailing: GitBadge(row.node.id),
-  ),
-)
-```
-
-Or draw the whole row yourself. `row.slotStart` and `row.nameStart` give
-the indent, and a click on the leading slot (`theme.iconSize` wide at
-`row.slotStart`) opens and closes the row:
-
-```dart
-rowBuilder: (context, row) => Container(
-  color: row.isSelected ? Colors.blue.shade100 : null,
-  padding: EdgeInsetsDirectional.only(start: row.slotStart),
-  child: Row(children: [
-    Icon(row.node.isFolder ? Icons.folder : Icons.description, size: 16),
-    const SizedBox(width: 6),
-    Text(row.node.name),
-  ]),
-)
-```
-
-The view wraps every row in the same input handling, drag and drop and
-semantics, so a custom row needs no gesture code. For a view of your own,
-use the controller directly: `rows`, `expand`, `select`, `startRename` and
-the rest work without `FileTreeView`.
-
-### Theme
-
-Wrap the tree in a `FileTreeTheme`. `FileTreeThemeData.of(context)` is the
-default for the context: light or dark, taller rows on touch screens, the
-ambient text style. Change what you need with `copyWith`:
-
-```dart
-FileTreeTheme(
-  data: FileTreeThemeData.of(context).copyWith(
-    rowHeight: 28,
-    indent: 12,
-    leading: FileTreeLeading.chevron,
-    folderColor: Color(0xFF8B5CF6),
-    stickyFolders: 3,
-  ),
-  child: FileTreeView(controller: tree),
-)
-```
-
-`leading` sets what each row starts with. `icon` (the default) shows the
-folder or file icon. `chevron` shows a chevron for folders. Both use one
-slot, so every name lines up. `chevronAndIcon` shows both, and files leave
-the chevron's slot empty.
-
-## Renaming and creating
-
-The tree shows a name field in the row and tells you what was typed. It
-renames and creates nothing itself:
-
-```dart
-final name = await tree.startRename(
-  entry.id,
-  check: (name) => siblings.contains(name) ? 'Already in this folder' : null,
-);
-if (name != null) {
-  await File(entry.id).rename(p.join(p.dirname(entry.id), name));
-}
-
-final folderName = await tree.startCreate(folderId, isFolder: true);
-if (folderName != null) {
-  await Directory(p.join(folderId, folderName)).create();
-}
-```
-
-`startCreate` opens the folder and adds an empty row in it. Enter commits,
-Escape cancels, and clicking away commits a usable name. A name that
-`check` refuses shows its reason and keeps the field open. An empty or
-unchanged name gives `null`. Once the file system changes, the source's
-watch shows the result, or call `tree.refresh(folderId)`.
-
-Bind these to your own keys and menus, for example F2 with
-`CallbackShortcuts` around the view: keys the tree doesn't use pass up to
-its ancestors.
-
-## Performance
-
-Measured with `flutter test benchmark/tree_benchmark.dart` on an AMD Ryzen
-9 7945HX. `flutter test` runs unoptimized code, so release builds are
-faster.
+Measured with `flutter test benchmark/tree_benchmark.dart` on an AMD Ryzen 9 7945HX. `flutter test` runs unoptimized code, so release builds are faster.
 
 | Task | Time |
 | --- | --- |
-| List and sort a folder of 50,000 entries | 57 ms |
+| List and sort a folder of 50,000 entries | 59 ms |
 | Open 100 folders into 100,100 rows | 93 ms |
-| Close and reopen a folder in 100,100 rows | 0.4 ms |
-| Filter 100,100 rows | 16 ms |
-| Select all 100,100 rows | 10 ms |
+| Close and reopen a folder in 100,100 rows | 0.5 ms |
+| Filter 100,100 rows | 15 ms |
+| Select all 100,100 rows | 13 ms |
 | A frame while jumping through 100,100 rows | 11 ms |
 
-Opening or closing a folder splices its rows in or out of the list instead
-of rebuilding it.
+## 💻 Platforms
 
-## Platforms
+| Platform | The tree | `LocalTreeSource` |
+| --- | --- | --- |
+| 🤖 **Android** | ✅ Touch-sized rows | ✅ Folders your app can read |
+| 🍎 **iOS** | ✅ Touch-sized rows | ✅ Your app's own folders |
+| 🍏 **macOS** | ✅ | ✅ Outside your app's container, with the matching sandbox entitlements |
+| 🪟 **Windows** | ✅ | ✅ Also hides items with the Hidden attribute |
+| 🐧 **Linux** | ✅ | ✅ |
+| 🌐 **Web** | ✅ | ❌ No `dart:io`: bring your own source |
 
-The tree works on Android, iOS, Linux, macOS, Windows and the web.
-`LocalTreeSource` works everywhere except the web; on Windows it also hides
-items with the Hidden attribute.
+## 🤝 Contributing
 
-## License
+Bug reports and pull requests are welcome.
 
-MIT. See [LICENSE](LICENSE).
+- 🐛 **A bug?** Open an issue with what you did, what you expected and what happened. A small source or tree that shows it helps a lot.
+- 💻 **Code?** Run `dart format .`, `dart analyze` and `flutter test` before you open a pull request. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org).
+
+## ❤️ Sponsor
+
+fluffy_file_tree is free and always will be. If it saves you time, you can [sponsor me on GitHub](https://github.com/sponsors/simonpham) ❤️
+
+## 📜 License
+
+[MIT](LICENSE).
+
+## Happy Coding 🦊

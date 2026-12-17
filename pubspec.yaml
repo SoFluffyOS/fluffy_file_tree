@@ -32,3 +32,5 @@ screenshots:
     path: doc/screenshots/tree.webp
   - description: The tree filtered by name, with the matches highlighted.
     path: doc/screenshots/filter.webp
+  - description: Renaming a file in its row, with a refused name.
+    path: doc/screenshots/rename.webp
