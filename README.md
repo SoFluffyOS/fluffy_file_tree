@@ -5,6 +5,7 @@
 </p>
 
 <p align="center">
+  <a href="https://pub.dev/packages/fluffy_file_tree"><img src="https://img.shields.io/pub/v/fluffy_file_tree?logo=dart" alt="pub package"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Flutter-3.38%2B-02569B?logo=flutter" alt="Flutter 3.38 or later">
   <img src="https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20macOS%20%7C%20Web%20%7C%20Windows-informational" alt="Platforms: Android, iOS, Linux, macOS, Web, Windows">
