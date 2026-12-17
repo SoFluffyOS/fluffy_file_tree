@@ -95,19 +95,31 @@ class FileTreeRowContent extends StatelessWidget {
             : FileIcon(color: theme.fileColor!, size: theme.iconSize));
     final start = chevronStart(theme, node.depth);
 
-    Widget chevron = SizedBox.square(dimension: theme.iconSize);
-    if (node.isLoading) {
-      chevron = _Spinner(color: theme.muted!, size: theme.iconSize);
-    } else if (node.isFolder) {
-      chevron = Transform.flip(
+    final Widget chevron = switch (node) {
+      FileTreeNode(isLoading: true) => _Spinner(
+        color: theme.muted!,
+        size: theme.iconSize,
+      ),
+      FileTreeNode(isFolder: true) => Transform.flip(
         flipX: rtl,
         child: ChevronIcon(
           color: theme.muted!,
           open: open,
           size: theme.iconSize,
         ),
-      );
-    }
+      ),
+      _ => SizedBox.square(dimension: theme.iconSize),
+    };
+    final leading = switch (theme.leading) {
+      FileTreeLeading.chevronAndIcon => [
+        chevron,
+        SizedBox(width: theme.gap / 2),
+        icon,
+      ],
+      FileTreeLeading.chevron when node.isFolder => [chevron],
+      FileTreeLeading.icon when node.isLoading => [chevron],
+      _ => [icon],
+    };
 
     return CustomPaint(
       painter: theme.showGuides && node.depth > 0
@@ -131,9 +143,7 @@ class FileTreeRowContent extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(width: start),
-              chevron,
-              SizedBox(width: theme.gap / 2),
-              icon,
+              ...leading,
               SizedBox(width: theme.gap),
               Expanded(child: _name(ink)),
               if (node.error != null)

@@ -3,6 +3,20 @@ import 'package:flutter/widgets.dart';
 
 import 'controller.dart';
 
+/// What sits in the slot at the start of each row.
+enum FileTreeLeading {
+  /// One slot: folders show an open or closed folder icon and files their
+  /// own icon, so every name lines up.
+  icon,
+
+  /// One slot: folders show a chevron and files their icon.
+  chevron,
+
+  /// Two slots: a chevron, then the icon. Files leave the chevron's slot
+  /// empty.
+  chevronAndIcon,
+}
+
 /// Builds the icon for a row. [open] is true for an open folder.
 typedef FileTreeIconBuilder =
     Widget Function(BuildContext context, FileTreeNode node, bool open);
@@ -33,6 +47,7 @@ class FileTreeThemeData {
     this.fileColor,
     this.radius = const BorderRadius.all(Radius.circular(4)),
     this.highlightInset = 4,
+    this.leading = FileTreeLeading.icon,
     this.iconBuilder,
     this.showGuides = true,
     this.stickyFolders = 5,
@@ -100,6 +115,9 @@ class FileTreeThemeData {
   /// show. Selected rows next to each other join into one shape.
   final double highlightInset;
 
+  /// What sits in the slot at the start of each row.
+  final FileTreeLeading leading;
+
   /// Replaces the default painted icons.
   final FileTreeIconBuilder? iconBuilder;
 
@@ -165,6 +183,7 @@ class FileTreeThemeData {
     fileColor: fileColor ?? other.fileColor,
     radius: radius,
     highlightInset: highlightInset,
+    leading: leading,
     iconBuilder: iconBuilder ?? other.iconBuilder,
     showGuides: showGuides,
     stickyFolders: stickyFolders,
@@ -193,6 +212,7 @@ class FileTreeThemeData {
       other.fileColor == fileColor &&
       other.radius == radius &&
       other.highlightInset == highlightInset &&
+      other.leading == leading &&
       other.iconBuilder == iconBuilder &&
       other.showGuides == showGuides &&
       other.stickyFolders == stickyFolders;
@@ -219,6 +239,7 @@ class FileTreeThemeData {
     fileColor,
     radius,
     highlightInset,
+    leading,
     iconBuilder,
     showGuides,
     stickyFolders,
