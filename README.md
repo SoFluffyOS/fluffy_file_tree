@@ -28,6 +28,12 @@ Your app shows files: an editor, a file manager, a sync tool, a server browser. 
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://dartpad.lumide.dev/?github=SoFluffyOS/fluffy_file_tree@main"><img src="https://dartpad.lumide.dev/assets/badges/run-on-lumide-dartpad.svg" alt="Run on Lumide DartPad" width="340" height="72"></a>
+  <br>
+  <sub>Try the example in your browser, over sample files. Nothing to install.</sub>
+</p>
+
 ## ✨ What you get
 
 ### 🌲 Big trees, fast
@@ -141,7 +147,7 @@ class _ProjectTreeState extends State<ProjectTree> {
 }
 ```
 
-`package:fluffy_file_tree/io.dart` uses `dart:io`, so it isn't available on the web. Everything else is. The [example](example/) is a complete app: run it with a folder, and with `--dark` or `--light` to pick a theme.
+`package:fluffy_file_tree/io.dart` uses `dart:io`, so it isn't available on the web. Everything else is. The [example](example/) is a complete app: run it with a folder, and with `--dark` or `--light` to pick a theme. Or [run it on Lumide DartPad](https://dartpad.lumide.dev/?github=SoFluffyOS/fluffy_file_tree), right in your browser.
 
 ## 🎛️ The controller
 
