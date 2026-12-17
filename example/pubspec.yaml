@@ -1,0 +1,17 @@
+name: fluffy_file_tree_example
+description: A file tree over real folders, or sample data on the web.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  fluffy_file_tree:
+    path: ..
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

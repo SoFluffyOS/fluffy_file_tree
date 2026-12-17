@@ -1,0 +1,12 @@
+# Everything in .gitignore, plus files only the repository needs.
+.dart_tool/
+build/
+pubspec.lock
+*.iml
+.idea/
+.vscode/
+coverage/
+example/build/
+example/.dart_tool/
+example/pubspec.lock
+doc/design.md

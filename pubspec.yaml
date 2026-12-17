@@ -1,0 +1,34 @@
+name: fluffy_file_tree
+description: >-
+  A fast file and folder tree for Flutter: lazy loading, live changes,
+  multi-select, keyboard, touch, drag and drop and sticky folders.
+version: 0.1.0
+repository: https://github.com/SoFluffyOS/fluffy_file_tree
+issue_tracker: https://github.com/SoFluffyOS/fluffy_file_tree/issues
+topics:
+  - tree-view
+  - file-explorer
+  - widget
+  - desktop
+
+environment:
+  sdk: ^3.10.0
+  flutter: '>=3.38.0'
+
+dependencies:
+  clock: ^1.1.0
+  ffi: ^2.1.0
+  flutter:
+    sdk: flutter
+  path: ^1.9.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+screenshots:
+  - description: A file tree with open folders, indent guides and a selection.
+    path: doc/screenshots/tree.webp
+  - description: The tree filtered by name, with the matches highlighted.
+    path: doc/screenshots/filter.webp
