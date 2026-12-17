@@ -4,15 +4,62 @@ import 'package:flutter/widgets.dart';
 
 import 'source.dart';
 
+/// Run with a folder to show it. `--dark` or `--light` overrides the
+/// system's brightness.
 void main(List<String> args) {
-  final (source, rootId) = openSource(args);
-  runApp(ExampleApp(source: source, rootId: rootId));
+  final brightness = switch (args) {
+    _ when args.contains('--dark') => Brightness.dark,
+    _ when args.contains('--light') => Brightness.light,
+    _ => null,
+  };
+  final (source, rootId) = openSource([
+    for (final arg in args)
+      if (!arg.startsWith('--')) arg,
+  ]);
+  runApp(ExampleApp(source: source, rootId: rootId, brightness: brightness));
+}
+
+/// The example's colors, in light or dark.
+class Palette {
+  const Palette.light()
+    : ink = const Color(0xff1f2328),
+      paper = const Color(0xfff6f8fa),
+      field = const Color(0xffffffff),
+      line = const Color(0xffd0d7de),
+      muted = const Color(0xff656d76),
+      hint = const Color(0xff8c959f),
+      link = const Color(0xff0969da);
+
+  const Palette.dark()
+    : ink = const Color(0xffe6edf3),
+      paper = const Color(0xff161b22),
+      field = const Color(0xff0d1117),
+      line = const Color(0xff30363d),
+      muted = const Color(0xff8d96a0),
+      hint = const Color(0xff6e7681),
+      link = const Color(0xff4493f8);
+
+  final Color ink;
+  final Color paper;
+  final Color field;
+  final Color line;
+  final Color muted;
+  final Color hint;
+  final Color link;
 }
 
 /// A file tree with a filter field, a hidden-items switch and a status line.
 class ExampleApp extends StatefulWidget {
   /// Creates the app over [source], starting at [rootId].
-  const ExampleApp({super.key, required this.source, required this.rootId});
+  const ExampleApp({
+    super.key,
+    required this.source,
+    required this.rootId,
+    this.brightness,
+  });
+
+  /// The brightness to show whatever the system uses, or null to follow it.
+  final Brightness? brightness;
 
   /// Where the entries come from.
   final FileTreeSource source;
@@ -32,10 +79,6 @@ class _ExampleAppState extends State<ExampleApp> {
   final filter = TextEditingController();
   final filterFocus = FocusNode();
   String status = '';
-
-  static const ink = Color(0xff1f2328);
-  static const paper = Color(0xfff6f8fa);
-  static const line = Color(0xffd0d7de);
 
   @override
   void initState() {
@@ -130,87 +173,110 @@ class _ExampleAppState extends State<ExampleApp> {
 
   @override
   Widget build(BuildContext context) {
-    const text = TextStyle(fontSize: 13, color: ink, fontFamily: 'Segoe UI');
     return WidgetsApp(
-      color: ink,
+      color: const Color(0xff0969da),
       debugShowCheckedModeBanner: false,
       title: 'fluffy_file_tree',
       pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
         settings: settings,
         pageBuilder: (context, _, _) => builder(context),
       ),
-      home: DefaultTextStyle(
-        style: text,
-        child: ColoredBox(
-          color: paper,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _toolbar(text),
-              const SizedBox(height: 1, child: ColoredBox(color: line)),
-              Expanded(
-                child: FileTreeTheme(
-                  data: const FileTreeThemeData(background: paper),
-                  child: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.f2): _rename,
-                    },
-                    child: FileTreeView(
-                      controller: tree,
-                      autofocus: true,
-                      rowBuilder: _row,
-                      onOpen: (entry) => _say('Open ${entry.name}'),
-                      onContextMenu: (entries, _) => _say(
-                        'Menu for ${entries.map((e) => e.name).join(', ')}',
-                      ),
-                      onDrop: (entries, folder, {required copy}) => _say(
-                        '${copy ? 'Copy' : 'Move'} ${entries.length} '
-                        'into ${folder.name}',
-                      ),
-                      emptyBuilder: (_) =>
-                          const Center(child: Text('This folder is empty')),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final brightness = widget.brightness;
+        if (brightness == null) {
+          return child ?? const SizedBox.shrink();
+        }
+        return MediaQuery(
+          data: media.copyWith(platformBrightness: brightness),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: Builder(builder: _home),
+    );
+  }
+
+  Widget _home(BuildContext context) {
+    final colors = switch (MediaQuery.platformBrightnessOf(context)) {
+      Brightness.dark => const Palette.dark(),
+      Brightness.light => const Palette.light(),
+    };
+    final text = TextStyle(
+      fontSize: 13,
+      color: colors.ink,
+      fontFamily: 'Segoe UI',
+    );
+    return DefaultTextStyle(
+      style: text,
+      child: ColoredBox(
+        color: colors.paper,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _toolbar(text, colors),
+            SizedBox(height: 1, child: ColoredBox(color: colors.line)),
+            Expanded(
+              child: FileTreeTheme(
+                data: FileTreeThemeData.of(
+                  context,
+                ).copyWith(background: colors.paper),
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.f2): _rename,
+                  },
+                  child: FileTreeView(
+                    controller: tree,
+                    autofocus: true,
+                    rowBuilder: _row,
+                    onOpen: (entry) => _say('Open ${entry.name}'),
+                    onContextMenu: (entries, _) => _say(
+                      'Menu for ${entries.map((e) => e.name).join(', ')}',
                     ),
+                    onDrop: (entries, folder, {required copy}) => _say(
+                      '${copy ? 'Copy' : 'Move'} ${entries.length} '
+                      'into ${folder.name}',
+                    ),
+                    emptyBuilder: (_) =>
+                        const Center(child: Text('This folder is empty')),
                   ),
                 ),
               ),
-              const SizedBox(height: 1, child: ColoredBox(color: line)),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                child: Text(
-                  status,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.copyWith(color: const Color(0xff656d76)),
-                ),
+            ),
+            SizedBox(height: 1, child: ColoredBox(color: colors.line)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Text(
+                status,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.copyWith(color: colors.muted),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _link(String label, VoidCallback onTap, TextStyle text) =>
-      GestureDetector(
-        onTap: onTap,
-        child: Text(
-          label,
-          style: text.copyWith(color: const Color(0xff0969da)),
-        ),
-      );
+  Widget _link(
+    String label,
+    VoidCallback onTap,
+    TextStyle text,
+    Palette colors,
+  ) => GestureDetector(
+    onTap: onTap,
+    child: Text(label, style: text.copyWith(color: colors.link)),
+  );
 
-  Widget _toolbar(TextStyle text) => Padding(
+  Widget _toolbar(TextStyle text, Palette colors) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
     child: Row(
       children: [
         Expanded(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: const Color(0xffffffff),
-              border: Border.all(color: line),
+              color: colors.field,
+              border: Border.all(color: colors.line),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Padding(
@@ -222,9 +288,7 @@ class _ExampleAppState extends State<ExampleApp> {
                     builder: (context, _) => filter.text.isEmpty
                         ? Text(
                             'Filter open folders',
-                            style: text.copyWith(
-                              color: const Color(0xff8c959f),
-                            ),
+                            style: text.copyWith(color: colors.hint),
                           )
                         : const SizedBox.shrink(),
                   ),
@@ -232,8 +296,8 @@ class _ExampleAppState extends State<ExampleApp> {
                     controller: filter,
                     focusNode: filterFocus,
                     style: text,
-                    cursorColor: ink,
-                    backgroundCursorColor: line,
+                    cursorColor: colors.ink,
+                    backgroundCursorColor: colors.line,
                   ),
                 ],
               ),
@@ -241,24 +305,21 @@ class _ExampleAppState extends State<ExampleApp> {
           ),
         ),
         const SizedBox(width: 10),
-        _link('New file', () => _create(isFolder: false), text),
+        _link('New file', () => _create(isFolder: false), text, colors),
         const SizedBox(width: 12),
-        _link('New folder', () => _create(isFolder: true), text),
+        _link('New folder', () => _create(isFolder: true), text, colors),
         const SizedBox(width: 12),
         GestureDetector(
           onTap: () => setState(() => tree.showHidden = !tree.showHidden),
           child: Text(
             tree.showHidden ? 'Hide hidden' : 'Show hidden',
-            style: text.copyWith(color: const Color(0xff0969da)),
+            style: text.copyWith(color: colors.link),
           ),
         ),
         const SizedBox(width: 12),
         GestureDetector(
           onTap: tree.collapseAll,
-          child: Text(
-            'Collapse all',
-            style: text.copyWith(color: const Color(0xff0969da)),
-          ),
+          child: Text('Collapse all', style: text.copyWith(color: colors.link)),
         ),
       ],
     ),
