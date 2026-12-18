@@ -2,7 +2,7 @@ name: fluffy_file_tree
 description: >-
   A fast file and folder tree for Flutter: lazy loading, live changes,
   multi-select, keyboard, touch, drag and drop and sticky folders.
-version: 1.0.0
+version: 1.0.0+1
 repository: https://github.com/SoFluffyOS/fluffy_file_tree
 issue_tracker: https://github.com/SoFluffyOS/fluffy_file_tree/issues
 topics:

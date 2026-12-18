@@ -1,3 +1,7 @@
+## 1.0.0+1
+
+- The README's screenshots and links show on pub.dev.
+
 ## 1.0.0
 
 - First release: a lazy, virtualized file tree with keyboard, mouse, touch

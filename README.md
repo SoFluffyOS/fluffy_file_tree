@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://pub.dev/packages/fluffy_file_tree"><img src="https://img.shields.io/pub/v/fluffy_file_tree?logo=dart" alt="pub package"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <a href="https://github.com/SoFluffyOS/fluffy_file_tree/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Flutter-3.38%2B-02569B?logo=flutter" alt="Flutter 3.38 or later">
   <img src="https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20macOS%20%7C%20Web%20%7C%20Windows-informational" alt="Platforms: Android, iOS, Linux, macOS, Web, Windows">
   <a href="https://github.com/sponsors/simonpham"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2" alt="Sponsor"></a>
@@ -24,8 +24,8 @@ Your app shows files: an editor, a file manager, a sync tool, a server browser. 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/tree-dark.webp">
-    <img src="doc/screenshots/tree.webp" alt="A file tree with open folders, indent guides, file sizes and three selected files" width="460">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/tree-dark.webp">
+    <img src="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/tree.webp" alt="A file tree with open folders, indent guides, file sizes and three selected files" width="460">
   </picture>
 </p>
 
@@ -73,8 +73,8 @@ Your app shows files: an editor, a file manager, a sync tool, a server browser. 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/rename-dark.webp">
-    <img src="doc/screenshots/rename.webp" alt="Renaming a file in its row, refused with the message Already in this folder" width="460">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/rename-dark.webp">
+    <img src="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/rename.webp" alt="Renaming a file in its row, refused with the message Already in this folder" width="460">
   </picture>
 </p>
 
@@ -85,8 +85,8 @@ Your app shows files: an editor, a file manager, a sync tool, a server browser. 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/filter-dark.webp">
-    <img src="doc/screenshots/filter.webp" alt="The tree filtered by st, with the matching letters highlighted" width="460">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/filter-dark.webp">
+    <img src="https://raw.githubusercontent.com/SoFluffyOS/fluffy_file_tree/main/doc/screenshots/filter.webp" alt="The tree filtered by st, with the matching letters highlighted" width="460">
   </picture>
 </p>
 
@@ -148,7 +148,7 @@ class _ProjectTreeState extends State<ProjectTree> {
 }
 ```
 
-`package:fluffy_file_tree/io.dart` uses `dart:io`, so it isn't available on the web. Everything else is. The [example](example/) is a complete app: run it with a folder, and with `--dark` or `--light` to pick a theme. Or [run it on Lumide DartPad](https://dartpad.lumide.dev/?github=SoFluffyOS/fluffy_file_tree), right in your browser.
+`package:fluffy_file_tree/io.dart` uses `dart:io`, so it isn't available on the web. Everything else is. The [example](https://github.com/SoFluffyOS/fluffy_file_tree/tree/main/example) is a complete app: run it with a folder, and with `--dark` or `--light` to pick a theme. Or [run it on Lumide DartPad](https://dartpad.lumide.dev/?github=SoFluffyOS/fluffy_file_tree), right in your browser.
 
 ## 🎛️ The controller
 
@@ -360,6 +360,6 @@ fluffy_file_tree is free and always will be. If it saves you time, you can [spon
 
 ## 📜 License
 
-[MIT](LICENSE).
+[MIT](https://github.com/SoFluffyOS/fluffy_file_tree/blob/main/LICENSE).
 
 ## Happy Coding 🦊
